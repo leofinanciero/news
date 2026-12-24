@@ -982,3 +982,48 @@ h2 a:focus-visible:after {
     gap: 5px;
   }
 }
+
+.local-place {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin: 0 0 8px;
+  width: 100%;
+  font-size: 13px;
+}
+.local-place input {
+  min-width: 0;
+}
+.local-place button {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.local-place label {
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .local-place {
+    padding-inline: 9px;
+    font-size: 11px;
+  }
+}
+.heading {
+  position: relative;
+}
+.local-place {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  width: min(100%, 550px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 4px 18px #0002;
+}
+.local-place-trigger {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}

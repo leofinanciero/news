@@ -21,10 +21,15 @@ import {
 } from "../components/Magazine";
 import type { Article } from "./news";
 
+import { topicLabel } from "./news-topics";
 import { initial, editions } from "./editions";
 export default function Home() {
   const [topic, chooseTopic] = useState(initial),
     [region, regionSet] = useState("US/en");
+  const [localPlaces, setLocalPlaces] = useState<Record<string, string>>({});
+  const [placeDraft, setPlaceDraft] = useState<string | null>(null);
+  const [country, language] = region.split("/");
+  const localPlace = localPlaces[country] ?? "";
   const [dark, theme] = useState(false),
     [saved, save] = useState<string[]>([]),
     [menu, toggle] = useState(false);
@@ -110,6 +115,7 @@ export default function Home() {
       resize(Number(localStorage.size) || 100);
       theme(localStorage.dark === "true");
       save(JSON.parse(localStorage.magazines || "[]"));
+      setLocalPlaces(JSON.parse(localStorage.localPlaces || "{}") ?? {});
       if (Object.hasOwn(editions, localStorage.region))
         regionSet(localStorage.region);
     } catch {}
@@ -128,6 +134,7 @@ export default function Home() {
         gl,
         hl,
         days: String(days),
+        ...(topic === "Local" && localPlace ? { place: localPlace } : {}),
       });
     async function refresh(first = false) {
       if (busy || controller.signal.aborted || (!first && document.hidden))
@@ -163,8 +170,16 @@ export default function Home() {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", resume);
     };
-  }, [topic, region, retry, days]);
+  }, [topic, region, retry, days, localPlace]);
+  function saveLocalPlace(value: string) {
+    const next = { ...localPlaces, [country]: value.trim() };
+    setLocalPlaces(next);
+    persist("localPlaces", next);
+    setPlaceDraft(null);
+    go(0);
+  }
   function choose(s: string) {
+    setPlaceDraft(null);
     listing(false);
     chooseTopic(s);
     toggle(false);
@@ -291,7 +306,7 @@ export default function Home() {
               @leofinanciero
             </a>
           </div>
-          <TopicSearchBar topic={topic} choose={choose} />
+          <TopicSearchBar topic={topic} language={language} choose={choose} />
           <div className="tools flex items-center gap-4">
             <button
               aria-expanded={menu}
@@ -313,6 +328,7 @@ export default function Home() {
                 aria-label="Edición"
                 value={region}
                 onChange={(e) => {
+                  setPlaceDraft(null);
                   regionSet(e.target.value);
                   localStorage.region = e.target.value;
                 }}
@@ -451,7 +467,7 @@ export default function Home() {
       <main ref={area} className="wrap">
         <div className="heading">
           <div className="flex items-center gap-4">
-            <h1>{list ? "Leer después" : topic}</h1>
+            <h1>{list ? "Leer después" : topicLabel(topic, language)}</h1>
             {!list && (
               <button
                 className="circle"
@@ -479,6 +495,24 @@ export default function Home() {
                 {days === 1 ? "24 h" : days + " días"} ×
               </button>
             )}
+            {topic === "Local" && !list && (
+              <button
+                className="period local-place-trigger"
+                type="button"
+                aria-expanded={placeDraft !== null}
+                aria-controls="local-place-form"
+                aria-label={
+                  localPlace
+                    ? "Cambiar ciudad o estado: " + localPlace
+                    : "Elegir ciudad o estado"
+                }
+                onClick={() =>
+                  setPlaceDraft(placeDraft === null ? localPlace : null)
+                }
+              >
+                {localPlace || "Elegir ubicación"}
+              </button>
+            )}
           </div>
           <div className="sort">
             {["Destacados", "Más recientes"].map((s, i) => (
@@ -500,6 +534,31 @@ export default function Home() {
             ))}
           </div>
           {pager}{" "}
+          {placeDraft !== null && topic === "Local" && !list && (
+            <form
+              className="local-place"
+              id="local-place-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveLocalPlace(placeDraft ?? localPlace);
+              }}
+            >
+              <label htmlFor="local-place">Ciudad o estado</label>
+              <input
+                id="local-place"
+                value={placeDraft ?? localPlace}
+                onChange={(event) => setPlaceDraft(event.target.value)}
+                maxLength={80}
+                placeholder="Ej. Guadalajara, Jalisco"
+              />
+              <button type="submit">Guardar</button>
+              {localPlace && (
+                <button type="button" onClick={() => saveLocalPlace("")}>
+                  Ver todo el país
+                </button>
+              )}
+            </form>
+          )}
         </div>
         {error && !list ? (
           <div role="alert">

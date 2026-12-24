@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Article } from "../app/news";
 
-import { googleNewsTopics } from "../app/news-topics";
+import { googleNewsTopics, topicLabel } from "../app/news-topics";
 
 const icons = {
   "U.S.": Flag,
@@ -36,9 +36,11 @@ const icons = {
 };
 export function TopicSearchBar({
   topic,
+  language,
   choose,
 }: {
   topic: string;
+  language: string;
   choose: (s: string) => void;
 }) {
   const [value, set] = useState("");
@@ -81,7 +83,7 @@ export function TopicSearchBar({
               }}
             >
               <Icon size={16} />
-              {name}
+              {topicLabel(name, language)}
             </button>
           );
         })}

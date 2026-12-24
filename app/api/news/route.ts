@@ -51,7 +51,19 @@ export async function GET(req: Request) {
   const root = "https://news.google.com/rss/";
   const localRegion = new Intl.DisplayNames([hl], { type: "region" }).of(gl);
   const localSearch = hl.startsWith("es") ? "noticias locales" : "local news";
-  const searchTopic = q === "Local" ? localRegion + " " + localSearch : q;
+  const localPlace = params
+    .get("place")
+    ?.slice(0, 80)
+    .replace(/[^\p{L}\p{M}\p{N} .,'’–-]/gu, " ")
+    .trim();
+  const placeTerms = localPlace
+    ?.split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => '"' + part + '"')
+    .join(" ");
+  const searchTopic =
+    q === "Local" ? placeTerms || localRegion + " " + localSearch : q;
   const feeds = feedQueries(searchTopic, hl, days).map(
     (term) => root + "search?" + new URLSearchParams({ q: term, ...edition }),
   );
