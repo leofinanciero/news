@@ -1,4 +1,5 @@
-import { initial, queries } from "../../editions";
+import { initial } from "../../editions";
+import { feedQueries } from "./sources";
 import { parseFeed } from "./rss";
 import type { Article } from "../../news";
 const headers = {
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
   const days = [1, 7, 30].includes(Number(params.get("days")))
     ? Number(params.get("days"))
     : 0;
-  const feeds = queries(q, hl, days);
+  const feeds = feedQueries(q, hl, days);
   const results = await Promise.allSettled(
     feeds.map((term) => {
       const query = new URLSearchParams({
@@ -69,29 +70,28 @@ export async function GET(req: Request) {
     );
   const seen = new Set<string>();
   const now = Date.now();
-  const articles = success
-    .flatMap((r) => r.value)
-    .filter((a) => {
-      if (a.date > now || (days && a.date < now - days * 86400000))
-        return false;
-      if (
-        q === initial &&
-        /^(Form (?:4 |FWP |[0-9]+-[KQ] )|Convert [0-9])|Size, Trends and Forecast to|Market Size (?:and|&) Forecast/i.test(
-          a.title,
-        )
-      )
-        return false;
-      const key = a.title
-        .normalize("NFD")
-        .toLowerCase()
-        .replace(/[^\p{L}\d]/gu, "");
-      if (seen.has(key) || seen.has(a.link)) return false;
-      seen.add(key);
-      seen.add(a.link);
-      return true;
-    });
+  const candidates = success.flatMap((r) => r.value);
   if (params.get("sort") !== "featured")
-    articles.sort((a, b) => b.date - a.date);
+    candidates.sort((a, b) => b.date - a.date);
+  const articles = candidates.filter((a) => {
+    if (a.date > now || (days && a.date < now - days * 86400000)) return false;
+    if (
+      q === initial &&
+      /^(Form (?:4 |FWP |[0-9]+-[KQ] )|Convert [0-9])|Size, Trends and Forecast to|Market Size (?:and|&) Forecast/i.test(
+        a.title,
+      )
+    )
+      return false;
+    const key = a.title
+      .normalize("NFD")
+      .toLowerCase()
+      .replace(/[^\p{L}\d]/gu, "");
+    if (seen.has(key) || seen.has(a.link)) return false;
+    seen.add(key);
+    seen.add(a.link);
+    return true;
+  });
+
   return Response.json(
     { articles, partial: success.length < feeds.length },
     { headers },
