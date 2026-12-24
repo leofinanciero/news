@@ -1,3 +1,10 @@
+import {
+  blueChips,
+  indices,
+  otherMarkets,
+  type Quote,
+} from "../../market-quotes";
+
 const classifications = ["volume", "gainers", "losers"] as const;
 type Classification = (typeof classifications)[number];
 type Movers = Record<Classification, string[]>;
@@ -47,6 +54,49 @@ async function scan(market: "america" | "mexico", group: Classification) {
     .filter((s) => /^(NYSE|NASDAQ|BMV|BIVA):[A-Z0-9./_-]+$/.test(s));
 }
 
+async function fetchQuotes(symbols: string[]) {
+  const response = await fetch("https://scanner.tradingview.com/global/scan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(5000),
+    next: { revalidate: 60 },
+    body: JSON.stringify({
+      symbols: { tickers: symbols, query: { types: [] } },
+      columns: ["name", "description", "close", "change", "currency"],
+    }),
+  });
+  if (!response.ok) throw Error("Quotes unavailable");
+  const { data } = (await response.json()) as {
+    data: {
+      s: string;
+      d: [string, string, number | null, number | null, string | null];
+    }[];
+  };
+  const quotes: Record<string, Quote> = {};
+  for (const {
+    s,
+    d: [label, name, price, change, currency],
+  } of data) {
+    if (typeof price !== "number" || !Number.isFinite(price) || price <= 0)
+      continue;
+    quotes[s] = {
+      label: s === "BMV:ME" ? "IPC" : label,
+      name,
+      price,
+      change: Number.isFinite(change) ? change : null,
+      currency,
+    };
+  }
+  for (const market of otherMarkets) {
+    const available = market.symbols
+      .map((symbol) => quotes[symbol])
+      .find(Boolean);
+    if (available)
+      quotes[market.symbols[0]] = { ...available, label: market.label };
+  }
+  return quotes;
+}
+
 export async function GET() {
   const rankings = await Promise.all(
     classifications.map(async (group) => {
@@ -66,14 +116,22 @@ export async function GET() {
   const movers = Object.fromEntries(
     rankings.map(({ group, symbols }) => [group, symbols]),
   ) as Movers;
-  const partial = rankings.some((result) => result.partial);
+  const quotes = await fetchQuotes([
+    ...new Set([
+      ...indices,
+      ...blueChips,
+      ...Object.values(movers).flat(),
+      ...otherMarkets.flatMap((market) => market.symbols),
+    ]),
+  ]).catch(() => null);
+  const partial = !quotes || rankings.some((result) => result.partial);
   return Response.json(
-    { movers, partial },
+    { movers, quotes, partial },
     {
       headers: {
         "Cache-Control": partial
           ? "no-store"
-          : "public, s-maxage=300, stale-while-revalidate=60",
+          : "public, s-maxage=60, stale-while-revalidate=60",
       },
     },
   );

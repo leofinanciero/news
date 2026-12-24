@@ -1,5 +1,13 @@
 const languages = ["en", "fr", "de", "it", "pt", "ja"];
 const messages = {
+  "Divisas y activos": [
+    "Currencies and assets",
+    "Devises et actifs",
+    "Devisen und Anlagen",
+    "Valute e attività",
+    "Moedas e ativos",
+    "通貨・資産",
+  ],
   "Todos los mercados": [
     "All markets",
     "Tous les marchés",

@@ -322,7 +322,7 @@ export default function Home() {
         font={font}
         size={size}
       />
-      <MarketTicker locale={locale} dark={dark} />
+      <MarketTicker locale={locale} />
       <header>
         <div className="wrap">
           <div className="brand">

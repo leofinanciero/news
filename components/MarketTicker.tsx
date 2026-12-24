@@ -1,35 +1,18 @@
-import { createElement, useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Pause, Play } from "lucide-react";
+import {
+  blueChips,
+  indices,
+  otherMarkets,
+  type Quote,
+} from "../app/market-quotes";
 import { translator } from "../app/locale";
 
-const indices = [
-  "BMV:ME",
-  "SP:SPX",
-  "NASDAQ:NDX",
-  "DJ:DJI",
-  "TVC:RUT",
-  "TVC:UKX",
-  "XETR:DAX",
-  "TVC:SX5E",
-  "EURONEXT:PX1",
-  "TVC:NI225",
-  "HSI:HSI",
-  "SSE:000001",
-  "BMFBOVESPA:IBOV",
-];
-const blueChips = [
-  "NASDAQ:NVDA",
-  "NASDAQ:MSFT",
-  "NASDAQ:AAPL",
-  "NASDAQ:AMZN",
-  "NYSE:JPM",
-  "BMV:WALMEX",
-  "BMV:AMX/B",
-  "BMV:GFNORTE/O",
-];
+const extraSymbols = otherMarkets.map((market) => market.symbols[0]);
 const categories = {
   all: "Todos los mercados",
   indices: "Índices",
+  extras: "Divisas y activos",
   majors: "Acciones principales",
   volume: "Mayor volumen",
   gainers: "Mayores alzas",
@@ -38,20 +21,14 @@ const categories = {
 type Category = keyof typeof categories;
 type Movers = Record<"volume" | "gainers" | "losers", string[]>;
 
-const tickerScript =
-  "https://widgets.tradingview-widget.com/w/en/tv-ticker-tape.js";
-
-export function MarketTicker({
-  locale,
-  dark,
-}: {
-  locale: string;
-  dark: boolean;
-}) {
+export function MarketTicker({ locale }: { locale: string }) {
   const t = translator(locale);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [quotes, setQuotes] = useState<Record<string, Quote>>({});
+  const [distance, setDistance] = useState(0);
+  const viewport = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLDivElement>(null);
   const [category, setCategory] = useState<Category>("all");
   const [movers, setMovers] = useState<Movers | null>(null);
   const [moversUnavailable, setMoversUnavailable] = useState(false);
@@ -64,11 +41,13 @@ export function MarketTicker({
           signal: controller.signal,
         });
         if (!response.ok) throw Error("Market screener unavailable");
-        const { movers, partial } = (await response.json()) as {
+        const { movers, quotes, partial } = (await response.json()) as {
           movers: Movers;
+          quotes: Record<string, Quote> | null;
           partial: boolean;
         };
         if (controller.signal.aborted) return;
+        if (quotes) setQuotes(quotes);
         setMovers((current) => {
           if (!partial || !current) return movers;
           return {
@@ -83,7 +62,7 @@ export function MarketTicker({
       }
     }
     refresh();
-    const timer = setInterval(refresh, 300000);
+    const timer = setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       controller.abort();
@@ -96,6 +75,7 @@ export function MarketTicker({
     category === "all"
       ? [
           ...new Set([
+            ...extraSymbols,
             ...indices,
             ...blueChips,
             ...(movers
@@ -103,11 +83,13 @@ export function MarketTicker({
               : []),
           ]),
         ]
-      : category === "indices"
-        ? indices
-        : category === "majors"
-          ? blueChips
-          : (movers?.[category] ?? []);
+      : category === "extras"
+        ? extraSymbols
+        : category === "indices"
+          ? indices
+          : category === "majors"
+            ? blueChips
+            : (movers?.[category] ?? []);
 
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -117,21 +99,54 @@ export function MarketTicker({
     return () => motion.removeEventListener("change", update);
   }, []);
 
+  const visibleQuotes = symbols.flatMap((symbol) =>
+    quotes[symbol] ? [{ symbol, ...quotes[symbol] }] : [],
+  );
+  const hasQuotes = visibleQuotes.length > 0;
   useEffect(() => {
-    // Load the provider's web component once, independently of its settings.
-    let script = document.querySelector<HTMLScriptElement>(
-      'script[src="' + tickerScript + '"]',
-    );
-    if (!script) {
-      script = document.createElement("script");
-      script.type = "module";
-      script.src = tickerScript;
-      document.head.append(script);
-    }
-    const onError = () => setFailed(true);
-    script.addEventListener("error", onError);
-    return () => script.removeEventListener("error", onError);
-  }, []);
+    const frame = viewport.current;
+    const row = line.current;
+    if (!frame || !row) return;
+    const measure = () => {
+      const width = row.offsetWidth;
+      setDistance(width > frame.clientWidth ? width : 0);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    observer.observe(frame);
+    measure();
+    return () => observer.disconnect();
+  }, [hasQuotes]);
+
+  const number = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  });
+  const percent = new Intl.NumberFormat(locale, {
+    style: "percent",
+    maximumFractionDigits: 2,
+    signDisplay: "exceptZero",
+  });
+  const cells = visibleQuotes.map(
+    ({ symbol, label, name, price, currency, change }) => (
+      <span className="market-quote" key={symbol} title={name}>
+        <strong>{label}</strong>
+        <span>
+          {number.format(price)}
+          {currency && <small>{currency}</small>}
+        </span>
+        {change !== null && (
+          <span
+            className={
+              change > 0 ? "market-up" : change < 0 ? "market-down" : undefined
+            }
+          >
+            {percent.format(change / 100)}
+          </span>
+        )}
+      </span>
+    ),
+  );
 
   return (
     <section
@@ -163,34 +178,51 @@ export function MarketTicker({
           </option>
         ))}
       </select>
-      <div className="market-feed">
-        {!symbols.length ? (
+      <div
+        ref={viewport}
+        className="market-feed"
+        data-scroll={paused || reduced ? "manual" : undefined}
+      >
+        {hasQuotes ? (
+          <div
+            className="market-track"
+            data-moving={distance && !reduced ? "true" : undefined}
+            data-paused={paused ? "true" : undefined}
+            style={
+              {
+                "--market-distance": distance + "px",
+                "--market-duration": Math.max(8, distance / 32) + "s",
+              } as CSSProperties
+            }
+          >
+            <div className="market-line" ref={line}>
+              {cells}
+            </div>
+            {distance > 0 && !reduced && (
+              <div className="market-line" aria-hidden="true">
+                {cells}
+              </div>
+            )}
+          </div>
+        ) : (
           <span>
-            {movers
-              ? t("Sin cotizaciones en esta categoría")
+            {!movers && !moversUnavailable
+              ? t("Cargando cotizaciones")
               : moversUnavailable
                 ? t("Cotizaciones no disponibles")
-                : t("Cargando cotizaciones")}
+                : t("Sin cotizaciones en esta categoría")}
           </span>
-        ) : failed ? (
-          <span>{t("Cotizaciones no disponibles")}</span>
-        ) : (
-          createElement(
-            "tv-ticker-tape",
-            {
-              symbols: symbols.join(","),
-              "hide-logo": "",
-              "hide-chart": "",
-              "item-size": "compact",
-              "color-theme": dark ? "dark" : "light",
-              "disable-scroll": paused || reduced ? "" : undefined,
-            },
-            <span className="market-loading">
-              {t("Cargando cotizaciones")}
-            </span>,
-          )
         )}
       </div>
+      <a
+        className="market-credit"
+        href="https://www.tradingview.com/markets/"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="TradingView"
+      >
+        TV
+      </a>
     </section>
   );
 }
