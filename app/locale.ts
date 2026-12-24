@@ -1,5 +1,13 @@
 const languages = ["en", "fr", "de", "it", "pt", "ja"];
 const messages = {
+  "Indicadores económicos": [
+    "Economic indicators",
+    "Indicateurs économiques",
+    "Wirtschaftsindikatoren",
+    "Indicatori economici",
+    "Indicadores econômicos",
+    "経済指標",
+  ],
   "Divisas y activos": [
     "Currencies and assets",
     "Devises et actifs",

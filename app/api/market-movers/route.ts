@@ -1,5 +1,6 @@
 import {
   blueChips,
+  economicIndicators,
   indices,
   otherMarkets,
   type Quote,
@@ -43,7 +44,7 @@ async function scan(market: "america" | "mexico", group: Classification) {
           sortBy: group === "volume" ? "volume" : "change",
           sortOrder: group === "losers" ? "asc" : "desc",
         },
-        range: [0, 2],
+        range: [0, market === "america" ? 65 : 15],
       }),
     },
   );
@@ -77,22 +78,20 @@ async function fetchQuotes(symbols: string[]) {
     s,
     d: [label, name, price, change, currency],
   } of data) {
-    if (typeof price !== "number" || !Number.isFinite(price) || price <= 0)
+    if (
+      typeof price !== "number" ||
+      !Number.isFinite(price) ||
+      (price <= 0 && !s.startsWith("ECONOMICS:"))
+    )
       continue;
     quotes[s] = {
+      chartSymbol: s,
       label: s === "BMV:ME" ? "IPC" : label,
       name,
       price,
       change: Number.isFinite(change) ? change : null,
       currency,
     };
-  }
-  for (const market of otherMarkets) {
-    const available = market.symbols
-      .map((symbol) => quotes[symbol])
-      .find(Boolean);
-    if (available)
-      quotes[market.symbols[0]] = { ...available, label: market.label };
   }
   return quotes;
 }
@@ -116,17 +115,46 @@ export async function GET() {
   const movers = Object.fromEntries(
     rankings.map(({ group, symbols }) => [group, symbols]),
   ) as Movers;
-  const quotes = await fetchQuotes([
+  const symbols = [
     ...new Set([
       ...indices,
       ...blueChips,
+      ...economicIndicators,
       ...Object.values(movers).flat(),
       ...otherMarkets.flatMap((market) => market.symbols),
     ]),
-  ]).catch(() => null);
-  const partial = !quotes || rankings.some((result) => result.partial);
+  ];
+  const quoteBatches = await Promise.allSettled(
+    Array.from({ length: Math.ceil(symbols.length / 100) }, (_, index) =>
+      fetchQuotes(symbols.slice(index * 100, (index + 1) * 100)),
+    ),
+  );
+  const quotes: Record<string, Quote> = Object.assign(
+    {},
+    ...quoteBatches.flatMap((batch) =>
+      batch.status === "fulfilled" ? [batch.value] : [],
+    ),
+  );
+  for (const market of otherMarkets) {
+    const available = market.symbols
+      .map((symbol) => quotes[symbol])
+      .find(Boolean);
+    if (available)
+      quotes[market.symbols[0]] = { ...available, label: market.label };
+  }
+  for (const group of classifications) {
+    const available = movers[group].filter((symbol) => quotes[symbol]);
+    const mexico = available.filter(
+      (symbol) => symbol.startsWith("BMV:") || symbol.startsWith("BIVA:"),
+    );
+    const usa = available.filter((symbol) => !mexico.includes(symbol));
+    movers[group] = [...usa.slice(0, 50 - mexico.length), ...mexico];
+  }
+  const partial =
+    quoteBatches.some((batch) => batch.status === "rejected") ||
+    rankings.some((result) => result.partial);
   return Response.json(
-    { movers, quotes, partial },
+    { movers, quotes: Object.keys(quotes).length ? quotes : null, partial },
     {
       headers: {
         "Cache-Control": partial

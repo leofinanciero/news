@@ -1141,3 +1141,36 @@ nav .random-topic {
   padding: 2px 0 2px 3px;
   border-radius: 0;
 }
+
+a.market-quote {
+  margin: 0;
+  border-radius: 0;
+  color: inherit;
+  background: none;
+}
+a.market-quote:hover,
+a.market-quote:focus-visible {
+  background: var(--soft);
+}
+.market-feed:focus-within .market-track {
+  animation-play-state: paused;
+}
+.brand-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 900px) {
+  .brand-links {
+    gap: 6px;
+  }
+  .pulso-link {
+    padding-inline-start: 6px;
+    border-inline-start: 1px solid var(--line);
+  }
+}
+@media (max-width: 375px) {
+  .brand-links .profile-x {
+    font-size: 11px;
+  }
+}

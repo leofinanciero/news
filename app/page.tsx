@@ -332,27 +332,37 @@ export default function Home() {
               </svg>
               FlipNews
             </button>
-            <a
-              className="profile-x"
-              href="https://x.com/leofinanciero"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t(
-                "Conectar con @leofinanciero en X (abre otra pestaña)",
-              )}
-              title={t("Ver perfil en X")}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+            <div className="brand-links">
+              <a
+                className="profile-x"
+                href="https://x.com/leofinanciero"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t(
+                  "Conectar con @leofinanciero en X (abre otra pestaña)",
+                )}
+                title={t("Ver perfil en X")}
               >
-                <path d="M18.9 2H22l-7.3 8.4L23 22h-6.6l-5.2-7.1L5 22H1.9l7.8-9L1.6 2h6.8l4.7 6.5L18.9 2Zm-1.4 18h1.9L7.4 3.9H5.5Z" />
-              </svg>
-              @leofinanciero
-            </a>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M18.9 2H22l-7.3 8.4L23 22h-6.6l-5.2-7.1L5 22H1.9l7.8-9L1.6 2h6.8l4.7 6.5L18.9 2Zm-1.4 18h1.9L7.4 3.9H5.5Z" />
+                </svg>
+                @leofinanciero
+              </a>
+              <a
+                className="profile-x pulso-link"
+                href="https://leofinanciero.github.io/inversiones/pulso/terminal.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Pulso
+              </a>
+            </div>
           </div>
           <TopicSearchBar topic={topic} language={language} choose={choose} />
           <div className="tools flex items-center gap-4">

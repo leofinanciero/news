@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Pause, Play } from "lucide-react";
 import {
   blueChips,
+  economicIndicators,
   indices,
   otherMarkets,
   type Quote,
@@ -13,6 +14,7 @@ const categories = {
   all: "Todos los mercados",
   indices: "Índices",
   extras: "Divisas y activos",
+  economic: "Indicadores económicos",
   majors: "Acciones principales",
   volume: "Mayor volumen",
   gainers: "Mayores alzas",
@@ -78,18 +80,21 @@ export function MarketTicker({ locale }: { locale: string }) {
             ...extraSymbols,
             ...indices,
             ...blueChips,
+            ...economicIndicators,
             ...(movers
               ? [...movers.volume, ...movers.gainers, ...movers.losers]
               : []),
           ]),
         ]
-      : category === "extras"
-        ? extraSymbols
-        : category === "indices"
-          ? indices
-          : category === "majors"
-            ? blueChips
-            : (movers?.[category] ?? []);
+      : category === "economic"
+        ? economicIndicators
+        : category === "extras"
+          ? extraSymbols
+          : category === "indices"
+            ? indices
+            : category === "majors"
+              ? blueChips
+              : (movers?.[category] ?? []);
 
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -127,26 +132,52 @@ export function MarketTicker({ locale }: { locale: string }) {
     maximumFractionDigits: 2,
     signDisplay: "exceptZero",
   });
-  const cells = visibleQuotes.map(
-    ({ symbol, label, name, price, currency, change }) => (
-      <span className="market-quote" key={symbol} title={name}>
-        <strong>{label}</strong>
-        <span>
-          {number.format(price)}
-          {currency && <small>{currency}</small>}
-        </span>
-        {change !== null && (
-          <span
-            className={
-              change > 0 ? "market-up" : change < 0 ? "market-down" : undefined
+  const economicValue = new Intl.NumberFormat(locale, {
+    notation: "compact",
+    maximumFractionDigits: 2,
+  });
+  function renderQuotes(duplicate = false) {
+    return visibleQuotes.map(
+      ({ symbol, chartSymbol, label, name, price, currency, change }) => {
+        const economic = symbol.startsWith("ECONOMICS:");
+        return (
+          <a
+            className="market-quote"
+            key={symbol}
+            href={
+              "https://www.tradingview.com/chart/?" +
+              new URLSearchParams({ symbol: chartSymbol })
             }
+            target="_blank"
+            rel="noopener noreferrer"
+            tabIndex={duplicate ? -1 : undefined}
+            title={name}
           >
-            {percent.format(change / 100)}
-          </span>
-        )}
-      </span>
-    ),
-  );
+            <strong>{label}</strong>
+            <span>
+              {economic
+                ? economicValue.format(price) + "%"
+                : number.format(price)}
+              {currency && <small>{currency}</small>}
+            </span>
+            {!economic && change !== null && (
+              <span
+                className={
+                  change > 0
+                    ? "market-up"
+                    : change < 0
+                      ? "market-down"
+                      : undefined
+                }
+              >
+                {percent.format(change / 100)}
+              </span>
+            )}
+          </a>
+        );
+      },
+    );
+  }
 
   return (
     <section
@@ -196,11 +227,11 @@ export function MarketTicker({ locale }: { locale: string }) {
             }
           >
             <div className="market-line" ref={line}>
-              {cells}
+              {renderQuotes()}
             </div>
             {distance > 0 && !reduced && (
               <div className="market-line" aria-hidden="true">
-                {cells}
+                {renderQuotes(true)}
               </div>
             )}
           </div>
