@@ -54,7 +54,6 @@ export default function Home() {
       : [a, ...later];
     store(next);
     persist("later", next);
-    if (list && page * 6 >= next.length) go(Math.max(0, page - 1));
   }
   function markRead(a: Article) {
     read(null);
@@ -158,7 +157,7 @@ export default function Home() {
   const rows = recent ? items?.slice().sort((a, b) => b.date - a.date) : items;
   const count = Math.ceil((rows?.length ?? 0) / 6);
   useEffect(() => {
-    if (!list && data && page >= count && page > 0) go(Math.max(0, count - 1));
+    if ((list || data) && page >= count && page > 0) go(Math.max(0, count - 1));
   }, [count, page, data, list]);
   const { area, turn } = usePageTurn(
     page,
@@ -463,7 +462,11 @@ export default function Home() {
                   data-page={n + 1}
                 >
                   <MagazineGrid
-                    articles={rows.slice(n * 6, n * 6 + 6)}
+                    articles={rows.slice(
+                      Math.ceil((n * rows.length) / count),
+                      Math.ceil(((n + 1) * rows.length) / count),
+                    )}
+                    page={n}
                     topic={topic}
                     lang={region.slice(3, 5)}
                     actions={{

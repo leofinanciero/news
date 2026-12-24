@@ -3,7 +3,7 @@ import { lookup } from "node:dns/promises";
 import { get } from "node:https";
 import ipaddr from "ipaddr.js";
 
-export function metadata(html: string, base: string) {
+function publisherMetadata(html: string, base: string) {
   const tags = new Map<string, string>();
   new Parser({
     onopentag(name, attrs) {
@@ -12,6 +12,10 @@ export function metadata(html: string, base: string) {
       if (!tags.has(key)) tags.set(key, attrs.content);
     },
   }).end(html);
+  const summary = (tags.get("og:description") || tags.get("description") || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 420);
   for (const tag of [
     "og:image:secure_url",
     "og:image",
@@ -30,10 +34,14 @@ export function metadata(html: string, base: string) {
         !url.password &&
         !url.port
       )
-        return url.href;
+        return { image: url.href, summary };
     } catch {}
   }
-  return "";
+  return { image: "", summary };
+}
+
+export function metadata(html: string, base: string) {
+  return publisherMetadata(html, base).image;
 }
 
 // Google News serves an intermediate HTML page, not the publisher's metadata.
@@ -108,7 +116,7 @@ async function publisher(
   url: URL,
   signal: AbortSignal,
   depth = 0,
-): Promise<string> {
+): Promise<{ image: string; summary?: string }> {
   if (
     depth > 3 ||
     url.protocol !== "https:" ||
@@ -156,7 +164,7 @@ async function publisher(
           res.statusCode !== 200 ||
           !res.headers["content-type"]?.includes("html")
         ) {
-          resolve("");
+          resolve({ image: "" });
           res.destroy();
           return;
         }
@@ -165,11 +173,11 @@ async function publisher(
         res.on("data", (chunk) => {
           html += chunk;
           if (html.length > 512000 || /<\/head>/i.test(html)) {
-            resolve(metadata(html, url.href));
+            resolve(publisherMetadata(html, url.href));
             res.destroy();
           }
         });
-        res.on("end", () => resolve(metadata(html, url.href)));
+        res.on("end", () => resolve(publisherMetadata(html, url.href)));
       },
     );
     req.on("error", reject);
@@ -188,7 +196,7 @@ export async function original(id: string) {
     throw Error("Invalid story");
   return {
     original: url.href,
-    image: await publisher(url, signal).catch(() => ""),
+    ...(await publisher(url, signal).catch(() => ({ image: "" }))),
   };
 }
 export function searches(title: string, topic: string) {

@@ -938,3 +938,47 @@ h2 a:focus-visible:after {
     background: linear-gradient(0deg, #030812fa, #030812bc 38%, #03081208 85%);
   }
 }
+
+.mag.newspaper {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+}
+.newspaper article {
+  grid-column: span var(--desktop-span);
+}
+.newspaper .lead h2 {
+  font-size: calc(clamp(18px, 6.8cqw, 36px) * var(--scale));
+}
+.newspaper .lead .photo:after {
+  background: linear-gradient(0deg, #040910fb, #040910ae 56%, #04091010);
+}
+.lead-summary {
+  margin-top: 6px;
+  font-size: calc(clamp(11px, 3cqw, 15px) * var(--scale));
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@container (height < 145px) {
+  .newspaper .lead h2 {
+    font-size: calc(clamp(14px, 6cqw, 20px) * var(--scale));
+  }
+  .lead-summary {
+    margin-top: 3px;
+    -webkit-line-clamp: 1;
+  }
+}
+@media (max-width: 820px) {
+  .newspaper article {
+    grid-column: span var(--mobile-span);
+  }
+}
+@media (max-width: 680px) {
+  .mag.newspaper {
+    gap: 5px;
+  }
+}

@@ -13,6 +13,7 @@ import {
   Palette,
   Orbit,
 } from "lucide-react";
+import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import type { Article } from "../app/news";
@@ -86,8 +87,13 @@ function ago(date: number) {
       );
 }
 
-type PhotoResult = { original?: string; image: string; credit?: string };
-function usePhoto(a: Article, topic: string, lang: string) {
+type PhotoResult = {
+  summary?: string;
+  original?: string;
+  image: string;
+  credit?: string;
+};
+function usePhoto(a: Article, topic: string, lang: string, lead = false) {
   const [photo, set] = useState<PhotoResult | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -98,14 +104,21 @@ function usePhoto(a: Article, topic: string, lang: string) {
         ...(id ? ["id=" + encodeURIComponent(id)] : []),
         new URLSearchParams({ title: a.title, topic, lang }).toString(),
       ];
+      let summary = a.summary;
       let original = a.original;
       const seen = new Set<string>();
-      for (const query of ["", ...queries]) {
+      const candidates =
+        lead && !summary
+          ? [...queries.slice(0, 1), "", ...queries.slice(1)]
+          : ["", ...queries];
+      for (const query of candidates) {
         if (signal.aborted) return;
         try {
           const result: PhotoResult = query
             ? await (await fetch("/api/image?" + query, { signal })).json()
             : { image: a.image, credit: a.credit };
+          if (result.summary && result.summary.trim() !== a.title.trim())
+            summary ||= result.summary;
           if (result.original?.startsWith("https://"))
             original = result.original;
           if (!result.image || seen.has(result.image)) continue;
@@ -121,16 +134,16 @@ function usePhoto(a: Article, topic: string, lang: string) {
             img.naturalWidth >= 160 &&
             img.naturalHeight >= 90
           ) {
-            if (!signal.aborted) set({ ...result, original });
+            if (!signal.aborted) set({ ...result, original, summary });
             return;
           }
         } catch {}
       }
-      if (!signal.aborted) set({ image: "", original });
+      if (!signal.aborted) set({ image: "", original, summary });
     }
     load();
     return () => controller.abort();
-  }, [a, topic, lang]);
+  }, [a, topic, lang, lead]);
   return photo;
 }
 function Photo({ photo }: { photo: PhotoResult }) {
@@ -157,12 +170,20 @@ export function ArticleCard({
   topic,
   lang,
   actions,
-}: Grid & { a: Article }) {
-  const photo = usePhoto(a, topic, lang);
+  lead,
+  spans,
+}: Grid & { a: Article; lead: boolean; spans: CSSProperties }) {
+  const photo = usePhoto(a, topic, lang, lead);
   const saved = actions.later.some((item) => item.link === a.link);
   const read = actions.reads.includes(a.link);
   return (
-    <article className={photo && !photo.image ? "text-only" : ""}>
+    <article
+      style={spans}
+      className={[
+        lead ? "lead" : "",
+        photo && !photo.image ? "text-only" : "",
+      ].join(" ")}
+    >
       <div className="photo">
         {photo ? (
           photo.image && <Photo photo={photo} />
@@ -220,19 +241,88 @@ export function ArticleCard({
             <span>{a.title}</span>
           </a>
         </h2>
+        {lead && (photo?.summary || a.summary) && (
+          <p className="lead-summary">{photo?.summary || a.summary}</p>
+        )}
         {photo?.credit && <small>Ilustrativa · Wikimedia</small>}
       </div>
     </article>
   );
 }
+const layouts: Record<number, number[][]> = {
+  1: [[12]],
+  2: [
+    [7, 5],
+    [5, 7],
+  ],
+  3: [
+    [7, 5, 12],
+    [12, 5, 7],
+    [6, 3, 3],
+  ],
+  4: [
+    [7, 5, 5, 7],
+    [12, 4, 4, 4],
+    [8, 4, 6, 6],
+  ],
+  5: [
+    [7, 5, 4, 4, 4],
+    [12, 6, 6, 5, 7],
+    [7, 5, 3, 4, 5],
+  ],
+  6: [
+    [7, 5, 3, 3, 3, 3],
+    [12, 6, 6, 4, 4, 4],
+    [6, 3, 3, 3, 4, 5],
+  ],
+};
+const mobileLayouts: Record<number, number[][]> = {
+  ...layouts,
+  3: [
+    [12, 6, 6],
+    [7, 5, 12],
+    [8, 4, 12],
+  ],
+  4: [
+    [7, 5, 5, 7],
+    [12, 6, 6, 12],
+    [8, 4, 6, 6],
+  ],
+  5: [
+    [12, 6, 6, 5, 7],
+    [7, 5, 12, 6, 6],
+    [8, 4, 5, 7, 12],
+  ],
+  6: [
+    [7, 5, 6, 6, 5, 7],
+    [8, 4, 5, 7, 6, 6],
+    [6, 6, 7, 5, 4, 8],
+  ],
+};
+
 export function MagazineGrid({
   articles,
+  page,
   ...props
-}: Grid & { articles: Article[] }) {
+}: Grid & { articles: Article[]; page: number }) {
+  const variants = layouts[articles.length];
+  const desktop = variants[page % variants.length];
+  const mobile = mobileLayouts[articles.length][page % variants.length];
   return (
-    <section className="mag">
-      {articles.map((a) => (
-        <ArticleCard key={a.link} a={a} {...props} />
+    <section className="mag newspaper">
+      {articles.map((a, index) => (
+        <ArticleCard
+          key={a.link}
+          a={a}
+          lead={index === 0}
+          spans={
+            {
+              "--desktop-span": desktop[index],
+              "--mobile-span": mobile[index],
+            } as CSSProperties
+          }
+          {...props}
+        />
       ))}
     </section>
   );
