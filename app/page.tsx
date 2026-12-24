@@ -38,7 +38,7 @@ export default function Home() {
   const [options, settings] = useState(false),
     [font, setFont] = useState("Arial"),
     [size, resize] = useState(100);
-  const [reads, record] = useState<string[]>([]),
+  const [readCounts, record] = useState<Record<string, number>>({}),
     [later, store] = useState<Article[]>([]),
     [list, listing] = useState(false),
     [sharing, share] = useState<Article | null>(null);
@@ -57,12 +57,11 @@ export default function Home() {
   }
   function markRead(a: Article) {
     read(null);
-    if (!reads.includes(a.link)) {
-      const next = [a.link, ...reads];
-      record(next);
-      persist("reads", next);
-    }
+    const next = { ...readCounts, [a.link]: (readCounts[a.link] ?? 0) + 1 };
+    record(next);
+    persist("readCounts", next);
   }
+
   useEffect(() => {
     function outside(e: Event) {
       if (!(e.target as Element).closest(".tools")) {
@@ -85,7 +84,11 @@ export default function Home() {
   }, []);
   useEffect(() => {
     try {
-      record(JSON.parse(localStorage.reads || "[]"));
+      const previousReads: string[] = JSON.parse(localStorage.reads || "[]");
+      record(
+        JSON.parse(localStorage.readCounts || "null") ??
+          Object.fromEntries(previousReads.map((link) => [link, 1])),
+      );
       store(JSON.parse(localStorage.later || "[]"));
       setFont(localStorage.font || "Arial");
       resize(Number(localStorage.size) || 100);
@@ -109,7 +112,6 @@ export default function Home() {
         gl,
         hl,
         days: String(days),
-        sort: "featured",
       });
     async function refresh(first = false) {
       if (busy || controller.signal.aborted || (!first && document.hidden))
@@ -154,7 +156,11 @@ export default function Home() {
   }
   const liked = saved.includes(topic);
   const items = list ? later : data;
-  const rows = recent ? items?.slice().sort((a, b) => b.date - a.date) : items;
+  const reads = Object.keys(readCounts);
+  const rows = items?.slice().sort((a, b) => {
+    const popularity = (readCounts[b.link] ?? 0) - (readCounts[a.link] ?? 0);
+    return (!recent && popularity) || b.date - a.date;
+  });
   const count = Math.ceil((rows?.length ?? 0) / 6);
   useEffect(() => {
     if ((list || data) && page >= count && page > 0) go(Math.max(0, count - 1));
@@ -417,6 +423,9 @@ export default function Home() {
             {["Destacados", "Más recientes"].map((s, i) => (
               <button
                 key={s}
+                title={
+                  i === 0 ? "Más abiertas en este navegador" : "Más recientes"
+                }
                 aria-pressed={recent === !!i}
                 onClick={() => {
                   sort(!!i);
