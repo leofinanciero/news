@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "FlipNews · Pestaña de lectura",
+  "version": "1.0",
+  "description": "Reutiliza una pestaña para las noticias abiertas desde FlipNews local.",
+  "permissions": ["storage"],
+  "background": { "service_worker": "reader.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

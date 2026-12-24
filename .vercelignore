@@ -1,0 +1,8 @@
+.flipnews-visits
+.DS_Store
+.env*
+*.tsbuildinfo
+chrome-reader/
+tests/
+prueba-enlaces.md
+AGENTS.md

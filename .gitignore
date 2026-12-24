@@ -1,0 +1,8 @@
+node_modules
+.next
+*.tsbuildinfo
+.env*
+.DS_Store
+.flipnews-visits
+next-env.d.ts
+.vercel/
