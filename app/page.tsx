@@ -1,5 +1,6 @@
 "use client";
 import { translator } from "./locale";
+import { MarketTicker } from "../components/MarketTicker";
 import { Status, Share } from "../components/Options";
 import { usePageTurn } from "../components/usePageTurn";
 import { useEffect, useState } from "react";
@@ -321,6 +322,7 @@ export default function Home() {
         font={font}
         size={size}
       />
+      <MarketTicker locale={locale} dark={dark} />
       <header>
         <div className="wrap">
           <div className="brand">

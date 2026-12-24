@@ -1046,3 +1046,33 @@ nav .random-topic {
     margin-right: 0;
   }
 }
+
+.market-ticker {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  max-width: 100%;
+  padding-inline: 3%;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.market-feed {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  overflow: hidden;
+}
+.market-feed tv-ticker-tape {
+  display: block;
+  width: 100%;
+}
+.market-motion {
+  flex: none;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--soft);
+}

@@ -1,5 +1,45 @@
 const languages = ["en", "fr", "de", "it", "pt", "ja"];
 const messages = {
+  "Cotizaciones bursátiles": [
+    "Stock quotes",
+    "Cours boursiers",
+    "Aktienkurse",
+    "Quotazioni azionarie",
+    "Cotações de ações",
+    "株価",
+  ],
+  "Cargando cotizaciones": [
+    "Loading quotes",
+    "Chargement des cours",
+    "Kurse werden geladen",
+    "Caricamento quotazioni",
+    "Carregando cotações",
+    "株価を読み込み中",
+  ],
+  "Cotizaciones no disponibles": [
+    "Quotes unavailable",
+    "Cours indisponibles",
+    "Kurse nicht verfügbar",
+    "Quotazioni non disponibili",
+    "Cotações indisponíveis",
+    "株価を取得できません",
+  ],
+  "Pausar cotizaciones": [
+    "Pause ticker",
+    "Mettre le bandeau en pause",
+    "Kursband anhalten",
+    "Metti in pausa il nastro",
+    "Pausar faixa de cotações",
+    "株価表示を一時停止",
+  ],
+  "Reanudar cotizaciones": [
+    "Resume ticker",
+    "Relancer le bandeau",
+    "Kursband fortsetzen",
+    "Riprendi il nastro",
+    "Retomar faixa de cotações",
+    "株価表示を再開",
+  ],
   "Economía y finanzas · México y el mundo": [
     "Economy and finance · Mexico and the world",
     "Économie et finance · Mexique et monde",
