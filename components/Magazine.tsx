@@ -1,3 +1,4 @@
+import { translator } from "../app/locale";
 import {
   Bookmark,
   Share2,
@@ -15,6 +16,7 @@ import {
   MapPin,
   Clapperboard,
   HeartPulse,
+  Shuffle,
 } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -43,6 +45,7 @@ export function TopicSearchBar({
   language: string;
   choose: (s: string) => void;
 }) {
+  const t = translator(language);
   const [value, set] = useState("");
   return (
     <>
@@ -58,17 +61,31 @@ export function TopicSearchBar({
         <Search size={20} />
         <input
           type="search"
-          aria-label="Buscar tema"
-          placeholder="Busca un tema para crear tu revista"
+          aria-label={t("Buscar tema")}
+          placeholder={t("Busca un tema para crear tu revista")}
           maxLength={120}
           value={value}
           onChange={(e) => set(e.target.value)}
         />
-        <button aria-label="Buscar">
+        <button aria-label={t("Buscar")}>
           <ArrowRight size={19} />
         </button>
       </form>
       <nav>
+        <button
+          className="random-topic"
+          onClick={() => {
+            const pool = Object.keys(googleNewsTopics).filter(
+              (name) => name !== topic,
+            );
+            choose(pool[Math.floor(Math.random() * pool.length)]);
+            set("");
+          }}
+        >
+          <Shuffle size={16} />
+          {t("Tema aleatorio")}
+        </button>
+
         {(
           Object.keys(googleNewsTopics) as (keyof typeof googleNewsTopics)[]
         ).map((name) => {
@@ -91,15 +108,13 @@ export function TopicSearchBar({
     </>
   );
 }
-function ago(date: number) {
+function ago(date: number, locale: string) {
   if (!date) return "";
   const m = Math.max(0, Math.floor((Date.now() - date) / 60000));
-  return m < 1
-    ? "ahora"
-    : new Intl.RelativeTimeFormat("es").format(
-        -Math.floor(m < 60 ? m : m < 1440 ? m / 60 : m / 1440),
-        m < 60 ? "minute" : m < 1440 ? "hour" : "day",
-      );
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
+    -Math.floor(m < 60 ? m : m < 1440 ? m / 60 : m / 1440),
+    m < 60 ? "minute" : m < 1440 ? "hour" : "day",
+  );
 }
 
 type PhotoResult = {
@@ -161,12 +176,13 @@ function usePhoto(a: Article, topic: string, lang: string, lead = false) {
   }, [a, topic, lang, lead]);
   return photo;
 }
-function Photo({ photo }: { photo: PhotoResult }) {
+function Photo({ photo, lang }: { photo: PhotoResult; lang: string }) {
+  const t = translator(lang);
   return (
     <img
       referrerPolicy="no-referrer"
       src={photo.image}
-      alt={photo.credit ? "Imagen ilustrativa de Wikimedia Commons" : ""}
+      alt={photo.credit ? t("Imagen ilustrativa de Wikimedia Commons") : ""}
     />
   );
 }
@@ -188,6 +204,7 @@ export function ArticleCard({
   lead,
   spans,
 }: Grid & { a: Article; lead: boolean; spans: CSSProperties }) {
+  const t = translator(lang);
   const photo = usePhoto(a, topic, lang, lead);
   const saved = actions.later.some((item) => item.link === a.link);
   const read = actions.reads.includes(a.link);
@@ -201,7 +218,7 @@ export function ArticleCard({
     >
       <div className="photo">
         {photo ? (
-          photo.image && <Photo photo={photo} />
+          photo.image && <Photo photo={photo} lang={lang} />
         ) : (
           <div className="shimmer" />
         )}
@@ -210,27 +227,27 @@ export function ArticleCard({
         {read && (
           <span>
             <Check size={14} />
-            <em>Leída</em>
+            <em>{t("Leída")}</em>
           </span>
         )}
         <button
-          title="Resumen y fuente"
-          aria-label="Resumen y fuente"
+          title={t("Resumen y fuente")}
+          aria-label={t("Resumen y fuente")}
           onClick={() => actions.info(photo ? { ...a, ...photo } : a)}
         >
           <Info />
         </button>
         <button
-          title={saved ? "Quitar de Leer después" : "Leer después"}
-          aria-label="Leer después"
+          title={saved ? t("Quitar de Leer después") : t("Leer después")}
+          aria-label={t("Leer después")}
           aria-pressed={saved}
           onClick={() => actions.bookmark(a)}
         >
           <Bookmark fill={saved ? "currentColor" : "none"} />
         </button>
         <button
-          title="Compartir"
-          aria-label="Compartir"
+          title={t("Compartir")}
+          aria-label={t("Compartir")}
           onClick={() => actions.share(a)}
         >
           <Share2 />
@@ -240,8 +257,8 @@ export function ArticleCard({
         <div className="meta">
           <b title={a.source}>{a.source}</b>
           {a.date > 0 && (
-            <time title={new Date(a.date).toLocaleString("es-MX")}>
-              {ago(a.date)}
+            <time title={new Date(a.date).toLocaleString(lang)}>
+              {ago(a.date, lang)}
             </time>
           )}
         </div>
@@ -259,7 +276,7 @@ export function ArticleCard({
         {lead && (photo?.summary || a.summary) && (
           <p className="lead-summary">{photo?.summary || a.summary}</p>
         )}
-        {photo?.credit && <small>Ilustrativa · Wikimedia</small>}
+        {photo?.credit && <small>{t("Ilustrativa · Wikimedia")}</small>}
       </div>
     </article>
   );
@@ -355,6 +372,7 @@ export function ReaderModal({
   topic: string;
   lang: string;
 }) {
+  const t = translator(lang);
   const photo = usePhoto(a, topic, lang);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -372,7 +390,7 @@ export function ReaderModal({
       <div>
         <button
           className="circle ml-auto"
-          aria-label="Cerrar"
+          aria-label={t("Cerrar")}
           onClick={() => ref.current?.close()}
         >
           <X />
@@ -380,14 +398,14 @@ export function ReaderModal({
         <b>{a.source}</b>
         <small className="block my-3">
           {a.date
-            ? new Date(a.date).toLocaleString("es-MX", {
+            ? new Date(a.date).toLocaleString(lang, {
                 dateStyle: "long",
                 timeStyle: "short",
               })
             : ""}
         </small>
         <h2 id="headline">{a.title}</h2>
-        {photo?.image && <Photo photo={photo} />}
+        {photo?.image && <Photo photo={photo} lang={lang} />}
         {photo?.credit && (
           <a
             className="credit"
@@ -395,12 +413,15 @@ export function ReaderModal({
             target="_blank"
             rel="noreferrer"
           >
-            Imagen ilustrativa · Autor y licencia en Wikimedia Commons
+            {t("Imagen ilustrativa · Autor y licencia en Wikimedia Commons")}
           </a>
         )}
         <p>
-          {a.summary ||
-            "El medio solo compartió el titular en el RSS. Puedes leer la nota completa en su sitio."}
+          {photo?.summary ||
+            a.summary ||
+            t(
+              "El medio solo compartió el titular en el RSS. Puedes leer la nota completa en su sitio.",
+            )}
         </p>
         <a
           className="source"
@@ -409,7 +430,7 @@ export function ReaderModal({
           rel="noopener noreferrer"
           onClick={() => open(a)}
         >
-          Leer en la fuente <ArrowRight size={18} />
+          {t("Leer en la fuente")} <ArrowRight size={18} />
         </a>
       </div>
     </dialog>

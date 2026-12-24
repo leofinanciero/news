@@ -1,11 +1,11 @@
 import "./style.css";
 export const metadata = {
-  title: "FlipNews · Tu revista",
-  description: "Explora la actualidad por tema.",
+  title: "FlipNews",
+  description: "Explore the news by topic.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="en-US">
       <body>{children}</body>
     </html>
   );

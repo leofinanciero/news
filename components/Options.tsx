@@ -1,3 +1,4 @@
+import { translator } from "../app/locale";
 import { useState, useEffect, useRef } from "react";
 import {
   X,
@@ -10,7 +11,20 @@ import {
 } from "lucide-react";
 import type { Article } from "../app/news";
 
-export function Status({ reads }: { reads: number }) {
+export function Status({
+  reads,
+  locale,
+  edition,
+  font,
+  size,
+}: {
+  reads: number;
+  locale: string;
+  edition: string;
+  font: string;
+  size: number;
+}) {
+  const t = translator(locale);
   const [now, tick] = useState<Date | null>(null),
     [visits, set] = useState<number | null>(null);
   const [local, setLocal] = useState(false);
@@ -40,35 +54,50 @@ export function Status({ reads }: { reads: number }) {
   return (
     <div className="status wrap">
       <time>
-        {now?.toLocaleDateString("es-MX", {
+        {now?.toLocaleDateString(locale, {
           day: "numeric",
           month: "short",
           year: "numeric",
         })}{" "}
         ·{" "}
-        {now?.toLocaleTimeString("es-MX", {
+        {now?.toLocaleTimeString(locale, {
           hour: "2-digit",
           minute: "2-digit",
           hourCycle: "h23",
         })}
       </time>
-      <span title="Noticias distintas abiertas en este navegador">
-        {reads} leídas
+      <span className="status-edition" title={t("Edición")}>
+        {edition}
+      </span>
+      <span className="status-font" title={t("Tipo de letra")}>
+        {font} · {size}%
+      </span>
+      <span title={t("Noticias distintas abiertas en este navegador")}>
+        {reads} {t("leídas")}
       </span>
       <span
         title={
           local
-            ? "Cargas de la página en este navegador"
-            : "Cargas de la página en este servidor"
+            ? t("Cargas de la página en este navegador")
+            : t("Cargas de la página en este servidor")
         }
       >
-        {visits?.toLocaleString("es-MX") ?? "—"} visitas
+        {visits?.toLocaleString(locale) ?? "—"} {t("visitas")}
       </span>
     </div>
   );
 }
 
-export function Share({ a, close }: { a: Article; close: () => void }) {
+export function Share({
+  a,
+  close,
+  locale,
+}: {
+  a: Article;
+  close: () => void;
+  locale: string;
+}) {
+  const t = translator(locale);
   const ref = useRef<HTMLDialogElement>(null);
   const [note, set] = useState("");
   useEffect(() => {
@@ -81,28 +110,34 @@ export function Share({ a, close }: { a: Article; close: () => void }) {
       await navigator.clipboard.writeText(a.link);
       set(
         instagram
-          ? "Enlace copiado. Pégalo en un mensaje o en la etiqueta Enlace de tu historia de Instagram."
-          : "Enlace copiado.",
+          ? t(
+              "Enlace copiado. Pégalo en un mensaje o en la etiqueta Enlace de tu historia de Instagram.",
+            )
+          : t("Enlace copiado."),
       );
     } catch {
-      set("Selecciona y copia el enlace de abajo.");
+      set(t("Selecciona y copia el enlace de abajo."));
     }
   }
   return (
     <dialog
       className="share"
       ref={ref}
-      aria-label="Compartir noticia"
+      aria-label={t("Compartir noticia")}
       onClose={close}
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}
     >
       <div>
-        <button className="circle ml-auto" aria-label="Cerrar" onClick={close}>
+        <button
+          className="circle ml-auto"
+          aria-label={t("Cerrar")}
+          onClick={close}
+        >
           <X />
         </button>
-        <h2>Compartir noticia</h2>
+        <h2>{t("Compartir noticia")}</h2>
         <p>{a.title}</p>
         <div className="networks">
           <a
@@ -123,7 +158,7 @@ export function Share({ a, close }: { a: Article; close: () => void }) {
           </a>
           <button onClick={() => copy(true)}>
             <Camera />
-            Instagram · copiar
+            {t("Instagram · copiar")}
           </button>
           <a
             href={"https://t.me/share/url?url=" + url + "&text=" + text}
@@ -135,22 +170,23 @@ export function Share({ a, close }: { a: Article; close: () => void }) {
           </a>
           <a href={"mailto:?subject=" + text + "&body=" + url}>
             <Mail />
-            Correo
+            {t("Correo")}
           </a>
           <button onClick={() => copy()}>
             <Copy />
-            Copiar enlace
+            {t("Copiar enlace")}
           </button>
           {typeof navigator.share === "function" && (
             <button
               onClick={() =>
                 navigator.share({ title: a.title, url: a.link }).catch((e) => {
-                  if (e.name !== "AbortError") set("Puedes copiar el enlace.");
+                  if (e.name !== "AbortError")
+                    set(t("Puedes copiar el enlace."));
                 })
               }
             >
               <Share2 />
-              Más aplicaciones
+              {t("Más aplicaciones")}
             </button>
           )}
         </div>
@@ -158,7 +194,7 @@ export function Share({ a, close }: { a: Article; close: () => void }) {
         {note && (
           <input
             readOnly
-            aria-label="Enlace"
+            aria-label={t("Enlace")}
             value={a.link}
             onFocus={(e) => e.target.select()}
           />

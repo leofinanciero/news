@@ -1,4 +1,5 @@
 "use client";
+import { translator } from "./locale";
 import { Status, Share } from "../components/Options";
 import { usePageTurn } from "../components/usePageTurn";
 import { useEffect, useState } from "react";
@@ -29,6 +30,23 @@ export default function Home() {
   const [localPlaces, setLocalPlaces] = useState<Record<string, string>>({});
   const [placeDraft, setPlaceDraft] = useState<string | null>(null);
   const [country, language] = region.split("/");
+  const locale = language.includes("-") ? language : language + "-" + country;
+  const t = translator(locale);
+  const regionNames = new Intl.DisplayNames([locale], { type: "region" });
+  const languageNames = new Intl.DisplayNames([locale], { type: "language" });
+  function editionName(edition: string) {
+    const [regionCode, languageCode] = edition.split("/");
+    return (
+      regionNames.of(regionCode) +
+      " · " +
+      languageNames.of(languageCode.slice(0, 2))
+    );
+  }
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = "FlipNews";
+  }, [locale]);
+  const [shuffleSeed, setShuffleSeed] = useState(0);
   const localPlace = localPlaces[country] ?? "";
   const [dark, theme] = useState(false),
     [saved, save] = useState<string[]>([]),
@@ -155,8 +173,7 @@ export default function Home() {
         );
         fail("");
       } catch {
-        if (!controller.signal.aborted && first)
-          fail("No se pudo actualizar Google News. Inténtalo de nuevo.");
+        if (!controller.signal.aborted && first) fail("refresh");
       } finally {
         busy = false;
       }
@@ -233,9 +250,30 @@ export default function Home() {
   }, [recent, items]);
 
   const reads = Object.keys(readCounts);
+  const discoveryOrder = new Map<string, number>();
+  if (!recent && items) {
+    const shuffled = items.map((article) => article.link);
+    // Seeded Fisher–Yates keeps the order stable as counts refresh.
+    let seed = shuffleSeed;
+    for (let index = shuffled.length - 1; index > 0; index--) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const pick = seed % (index + 1);
+      [shuffled[index], shuffled[pick]] = [shuffled[pick], shuffled[index]];
+    }
+    if (
+      shuffled.length > 1 &&
+      shuffled.every((link, index) => link === items[index].link)
+    ) {
+      [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+    }
+    shuffled.forEach((link, index) => discoveryOrder.set(link, index));
+  }
   const rows = items?.slice().sort((a, b) => {
     const popularity = (globalOpens[b.link] ?? 0) - (globalOpens[a.link] ?? 0);
-    return (!recent && popularity) || b.date - a.date;
+    if (recent) return b.date - a.date;
+    if (popularity) return popularity;
+    if (globalOpens[a.link]) return b.date - a.date;
+    return discoveryOrder.get(a.link)! - discoveryOrder.get(b.link)!;
   });
   const count = Math.ceil((rows?.length ?? 0) / 6);
   useEffect(() => {
@@ -254,7 +292,7 @@ export default function Home() {
           key={dir}
           className="circle"
           style={{ order: dir }}
-          aria-label={dir < 0 ? "Anterior" : "Siguiente"}
+          aria-label={dir < 0 ? t("Anterior") : t("Siguiente")}
           disabled={dir < 0 ? !page : page + 1 >= count}
           onClick={() => turn(dir)}
         >
@@ -276,7 +314,13 @@ export default function Home() {
         } as React.CSSProperties
       }
     >
-      <Status reads={reads.length} />
+      <Status
+        reads={reads.length}
+        locale={locale}
+        edition={country + " · " + language.toUpperCase()}
+        font={font}
+        size={size}
+      />
       <header>
         <div className="wrap">
           <div className="brand">
@@ -291,8 +335,10 @@ export default function Home() {
               href="https://x.com/leofinanciero"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Conectar con @leofinanciero en X (abre otra pestaña)"
-              title="Ver perfil en X"
+              aria-label={t(
+                "Conectar con @leofinanciero en X (abre otra pestaña)",
+              )}
+              title={t("Ver perfil en X")}
             >
               <svg
                 width="14"
@@ -310,22 +356,19 @@ export default function Home() {
           <div className="tools flex items-center gap-4">
             <button
               aria-expanded={menu}
-              aria-label="Mis revistas"
+              aria-label={t("Mis revistas")}
               onClick={() => {
                 settings(false);
                 toggle(!menu);
               }}
             >
               <BookOpen size={21} />
-              <span>Mis revistas</span>
+              <span>{t("Mis revistas")}</span>
             </button>
-            <label
-              className="relative"
-              title={editions[region as keyof typeof editions]}
-            >
+            <label className="relative" title={editionName(region)}>
               <Globe size={19} />
               <select
-                aria-label="Edición"
+                aria-label={t("Edición")}
                 value={region}
                 onChange={(e) => {
                   setPlaceDraft(null);
@@ -333,15 +376,15 @@ export default function Home() {
                   localStorage.region = e.target.value;
                 }}
               >
-                {Object.entries(editions).map(([value, label]) => (
+                {Object.keys(editions).map((value) => (
                   <option key={value} value={value}>
-                    {label}
+                    {editionName(value)}
                   </option>
                 ))}
               </select>
             </label>
             <button
-              aria-label="Cambiar tema visual"
+              aria-label={t("Cambiar tema visual")}
               onClick={() => {
                 theme(!dark);
                 localStorage.dark = String(!dark);
@@ -350,8 +393,8 @@ export default function Home() {
               {dark ? <Sun size={21} /> : <Moon size={21} />}
             </button>
             <button
-              aria-label="Leer después"
-              title="Leer después"
+              aria-label={t("Leer después")}
+              title={t("Leer después")}
               aria-pressed={list}
               onClick={() => {
                 listing(!list);
@@ -364,8 +407,8 @@ export default function Home() {
               {later.length || ""}
             </button>
             <button
-              aria-label="Opciones de lectura"
-              title="Opciones de lectura"
+              aria-label={t("Opciones de lectura")}
+              title={t("Opciones de lectura")}
               aria-expanded={options}
               onClick={() => {
                 toggle(false);
@@ -377,9 +420,9 @@ export default function Home() {
             </button>
             {options && (
               <aside className="options">
-                <strong>Opciones de lectura</strong>
+                <strong>{t("Opciones de lectura")}</strong>
                 <label>
-                  Antigüedad de las noticias
+                  {t("Antigüedad de las noticias")}
                   <select
                     value={days}
                     onChange={(e) => {
@@ -388,16 +431,16 @@ export default function Home() {
                       settings(false);
                     }}
                   >
-                    <option value={0}>Todas las fechas</option>
-                    <option value={1}>Últimas 24 horas</option>
-                    <option value={7}>Últimos 7 días</option>
-                    <option value={30}>Últimos 30 días</option>
+                    <option value={0}>{t("Todas las fechas")}</option>
+                    <option value={1}>{t("Últimas 24 horas")}</option>
+                    <option value={7}>{t("Últimos 7 días")}</option>
+                    <option value={30}>{t("Últimos 30 días")}</option>
                   </select>
                 </label>
                 <label>
-                  Tipo de letra
+                  {t("Tipo de letra")}
                   <select
-                    aria-label="Tipo de letra"
+                    aria-label={t("Tipo de letra")}
                     value={font}
                     onChange={(e) => {
                       setFont(e.target.value);
@@ -422,7 +465,7 @@ export default function Home() {
                       key={step}
                       style={{ order: step }}
                       aria-label={
-                        step < 0 ? "Disminuir letra" : "Aumentar letra"
+                        step < 0 ? t("Disminuir letra") : t("Aumentar letra")
                       }
                       disabled={size + step < 80 || size + step > 150}
                       onClick={() => {
@@ -443,21 +486,21 @@ export default function Home() {
                     localStorage.size = "100";
                   }}
                 >
-                  Restablecer letra
+                  {t("Restablecer letra")}
                 </button>
               </aside>
             )}
             {menu && (
               <aside>
-                <strong>Mis revistas</strong>
+                <strong>{t("Mis revistas")}</strong>
                 {saved.length ? (
                   saved.map((s) => (
                     <button key={s} onClick={() => choose(s)}>
-                      {s}
+                      {s === initial ? t(initial) : topicLabel(s, language)}
                     </button>
                   ))
                 ) : (
-                  <p>Guarda un tema con el botón + junto al título.</p>
+                  <p>{t("Guarda un tema con el botón + junto al título.")}</p>
                 )}
               </aside>
             )}
@@ -467,12 +510,20 @@ export default function Home() {
       <main ref={area} className="wrap">
         <div className="heading">
           <div className="flex items-center gap-4">
-            <h1>{list ? "Leer después" : topicLabel(topic, language)}</h1>
+            <h1>
+              {list
+                ? t("Leer después")
+                : topic === initial
+                  ? t(initial)
+                  : topicLabel(topic, language)}
+            </h1>
             {!list && (
               <button
                 className="circle"
-                aria-label={liked ? "Eliminar revista" : "Guardar revista"}
-                title={liked ? "Eliminar revista" : "Guardar revista"}
+                aria-label={
+                  liked ? t("Eliminar revista") : t("Guardar revista")
+                }
+                title={liked ? t("Eliminar revista") : t("Guardar revista")}
                 aria-pressed={liked}
                 onClick={() => {
                   const next = liked
@@ -485,14 +536,16 @@ export default function Home() {
                 {liked ? <Check /> : <Plus />}
               </button>
             )}
-            {list && <button onClick={() => choose(topic)}>Volver</button>}
+            {list && (
+              <button onClick={() => choose(topic)}>{t("Volver")}</button>
+            )}
             {!list && days > 0 && (
               <button
                 className="period"
                 onClick={() => setDays(0)}
-                title="Quitar filtro de fecha"
+                title={t("Quitar filtro de fecha")}
               >
-                {days === 1 ? "24 h" : days + " días"} ×
+                {days === 1 ? "24 h" : days + " " + t("días")} ×
               </button>
             )}
             {topic === "Local" && !list && (
@@ -503,33 +556,35 @@ export default function Home() {
                 aria-controls="local-place-form"
                 aria-label={
                   localPlace
-                    ? "Cambiar ciudad o estado: " + localPlace
-                    : "Elegir ciudad o estado"
+                    ? t("Cambiar ciudad o estado") + ": " + localPlace
+                    : t("Elegir ciudad o estado")
                 }
                 onClick={() =>
                   setPlaceDraft(placeDraft === null ? localPlace : null)
                 }
               >
-                {localPlace || "Elegir ubicación"}
+                {localPlace || t("Elegir ubicación")}
               </button>
             )}
           </div>
           <div className="sort">
-            {["Destacados", "Más recientes"].map((s, i) => (
+            {(["Destacados", "Más recientes"] as const).map((s, i) => (
               <button
                 key={s}
                 title={
                   i === 0
-                    ? "Más abiertas por todos los lectores de FlipNews"
-                    : "Más recientes"
+                    ? t("Más abiertas por todos los lectores de FlipNews")
+                    : t("Más recientes")
                 }
                 aria-pressed={recent === !!i}
                 onClick={() => {
+                  if (!i && recent)
+                    setShuffleSeed(Math.floor(Math.random() * 4294967296));
                   sort(!!i);
                   go(0);
                 }}
               >
-                {s}
+                {t(s)}
               </button>
             ))}
           </div>
@@ -543,18 +598,18 @@ export default function Home() {
                 saveLocalPlace(placeDraft ?? localPlace);
               }}
             >
-              <label htmlFor="local-place">Ciudad o estado</label>
+              <label htmlFor="local-place">{t("Ciudad o estado")}</label>
               <input
                 id="local-place"
                 value={placeDraft ?? localPlace}
                 onChange={(event) => setPlaceDraft(event.target.value)}
                 maxLength={80}
-                placeholder="Ej. Guadalajara, Jalisco"
+                placeholder={t("Ej. Guadalajara, Jalisco")}
               />
-              <button type="submit">Guardar</button>
+              <button type="submit">{t("Guardar")}</button>
               {localPlace && (
                 <button type="button" onClick={() => saveLocalPlace("")}>
-                  Ver todo el país
+                  {t("Ver todo el país")}
                 </button>
               )}
             </form>
@@ -562,16 +617,19 @@ export default function Home() {
         </div>
         {error && !list ? (
           <div role="alert">
-            {error}
+            {t("No se pudo actualizar Google News. Inténtalo de nuevo.")}
             <button
               className="underline mx-4"
               onClick={() => reload(retry + 1)}
             >
-              Reintentar
+              {t("Reintentar")}
             </button>
           </div>
         ) : !rows ? (
-          <section aria-label="Cargando noticias" className="mag animate-pulse">
+          <section
+            aria-label={t("Cargando noticias")}
+            className="mag animate-pulse"
+          >
             {Array.from({ length: 6 }, (_, i) => (
               <div className="placeholder" key={i} />
             ))}
@@ -579,8 +637,8 @@ export default function Home() {
         ) : !rows.length ? (
           <p>
             {list
-              ? "Pulsa el marcador de una noticia para guardarla aquí."
-              : "No hay noticias sobre este tema. Prueba otra búsqueda."}
+              ? t("Pulsa el marcador de una noticia para guardarla aquí.")
+              : t("No hay noticias sobre este tema. Prueba otra búsqueda.")}
           </p>
         ) : (
           <>
@@ -599,7 +657,7 @@ export default function Home() {
                     )}
                     page={n}
                     topic={topic}
-                    lang={region.slice(3, 5)}
+                    lang={locale}
                     actions={{
                       open: markRead,
                       bookmark,
@@ -615,12 +673,14 @@ export default function Home() {
           </>
         )}
       </main>
-      {sharing && <Share a={sharing} close={() => share(null)} />}
+      {sharing && (
+        <Share locale={locale} a={sharing} close={() => share(null)} />
+      )}
       {active && (
         <ReaderModal
           open={markRead}
           topic={topic}
-          lang={region.slice(3, 5)}
+          lang={locale}
           a={active}
           close={() => read(null)}
         />

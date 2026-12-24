@@ -1027,3 +1027,22 @@ h2 a:focus-visible:after {
   text-overflow: ellipsis;
   min-width: 0;
 }
+
+.status-edition,
+.status-font {
+  white-space: nowrap;
+  font-weight: 600;
+}
+nav .random-topic {
+  background: var(--soft);
+}
+@media (max-width: 500px) {
+  .status {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 10px;
+  }
+  .status time {
+    margin-right: 0;
+  }
+}
