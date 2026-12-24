@@ -1,3 +1,4 @@
+import { googleNewsTopics } from "../../news-topics";
 import { initial } from "../../editions";
 import { feedQueries } from "./sources";
 import { parseFeed } from "./rss";
@@ -13,7 +14,7 @@ export function OPTIONS() {
 }
 const cache = new Map<string, { expires: number; data: Promise<Article[]> }>();
 async function download(query: string) {
-  const res = await fetch("https://news.google.com/rss/search?" + query, {
+  const res = await fetch(query, {
     cache: "no-store",
     signal: AbortSignal.timeout(10000),
   });
@@ -39,15 +40,26 @@ export async function GET(req: Request) {
   const days = [1, 7, 30].includes(Number(params.get("days")))
     ? Number(params.get("days"))
     : 0;
-  const feeds = feedQueries(q, hl, days);
+  const edition = {
+    hl: hl === "en" ? "en-" + gl : hl,
+    gl,
+    ceid: gl + ":" + hl,
+  };
+  const topicId = Object.hasOwn(googleNewsTopics, q)
+    ? googleNewsTopics[q as keyof typeof googleNewsTopics]
+    : undefined;
+  const root = "https://news.google.com/rss/";
+  const localRegion = new Intl.DisplayNames([hl], { type: "region" }).of(gl);
+  const localSearch = hl.startsWith("es") ? "noticias locales" : "local news";
+  const searchTopic = q === "Local" ? localRegion + " " + localSearch : q;
+  const feeds = feedQueries(searchTopic, hl, days).map(
+    (term) => root + "search?" + new URLSearchParams({ q: term, ...edition }),
+  );
+  const hasTopicFeed = Boolean(topicId && q !== "Local");
+  if (hasTopicFeed)
+    feeds.push(root + "topics/" + topicId + "?" + new URLSearchParams(edition));
   const results = await Promise.allSettled(
-    feeds.map((term) => {
-      const query = new URLSearchParams({
-        q: term,
-        hl: hl === "en" ? "en-" + gl : hl,
-        gl,
-        ceid: gl + ":" + hl,
-      }).toString();
+    feeds.map((query) => {
       let entry = cache.get(query);
       if (!entry || entry.expires <= Date.now()) {
         cache.delete(query);
@@ -93,7 +105,12 @@ export async function GET(req: Request) {
   });
 
   return Response.json(
-    { articles, partial: success.length < feeds.length },
+    {
+      articles,
+      partial: results
+        .slice(0, feeds.length - Number(hasTopicFeed))
+        .some((result) => result.status === "rejected"),
+    },
     { headers },
   );
 }

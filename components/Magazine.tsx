@@ -10,22 +10,30 @@ import {
   Cpu,
   ChartNoAxesCombined,
   Trophy,
-  Palette,
-  Orbit,
+  Flag,
+  Globe,
+  MapPin,
+  Clapperboard,
+  HeartPulse,
 } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import type { Article } from "../app/news";
 
-const topics = [
-  ["Exploración espacial", Orbit],
-  ["Tecnología", Cpu],
-  ["Economía", ChartNoAxesCombined],
-  ["Ciencia", Microscope],
-  ["Deportes", Trophy],
-  ["Diseño", Palette],
-] as const;
+import { googleNewsTopics } from "../app/news-topics";
+
+const icons = {
+  "U.S.": Flag,
+  World: Globe,
+  Local: MapPin,
+  Business: ChartNoAxesCombined,
+  Technology: Cpu,
+  Entertainment: Clapperboard,
+  Sports: Trophy,
+  Science: Microscope,
+  Health: HeartPulse,
+};
 export function TopicSearchBar({
   topic,
   choose,
@@ -59,19 +67,24 @@ export function TopicSearchBar({
         </button>
       </form>
       <nav>
-        {topics.map(([name, Icon]) => (
-          <button
-            key={name}
-            aria-pressed={name === topic}
-            onClick={() => {
-              choose(name);
-              set("");
-            }}
-          >
-            <Icon size={16} />
-            {name}
-          </button>
-        ))}
+        {(
+          Object.keys(googleNewsTopics) as (keyof typeof googleNewsTopics)[]
+        ).map((name) => {
+          const Icon = icons[name];
+          return (
+            <button
+              key={name}
+              aria-pressed={name === topic}
+              onClick={() => {
+                choose(name);
+                set("");
+              }}
+            >
+              <Icon size={16} />
+              {name}
+            </button>
+          );
+        })}
       </nav>
     </>
   );

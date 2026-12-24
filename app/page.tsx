@@ -55,7 +55,23 @@ export default function Home() {
     store(next);
     persist("later", next);
   }
+  const [globalOpens, setGlobalOpens] = useState<Record<string, number>>({});
   function markRead(a: Article) {
+    fetch("/api/article-opens", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ link: a.link }),
+      keepalive: true,
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const { count } = await response.json();
+        setGlobalOpens((current) => ({
+          ...current,
+          [a.link]: Math.max(current[a.link] ?? 0, count),
+        }));
+      })
+      .catch(() => {});
     read(null);
     const next = { ...readCounts, [a.link]: (readCounts[a.link] ?? 0) + 1 };
     record(next);
@@ -156,9 +172,54 @@ export default function Home() {
   }
   const liked = saved.includes(topic);
   const items = list ? later : data;
+  useEffect(() => {
+    if (recent || !items?.length) return;
+    const controller = new AbortController();
+    async function refresh() {
+      if (document.hidden || controller.signal.aborted) return;
+      const links = [...new Set(items!.map((article) => article.link))];
+      try {
+        const batches = await Promise.all(
+          Array.from(
+            { length: Math.ceil(links.length / 80) },
+            async (_, index) => {
+              const batch = links.slice(index * 80, (index + 1) * 80);
+              const response = await fetch("/api/article-opens", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ links: batch }),
+                signal: controller.signal,
+              });
+              if (!response.ok) throw Error("Conteo global no disponible");
+              const { counts } = await response.json();
+              return batch.map(
+                (link, position) => [link, counts[position]] as const,
+              );
+            },
+          ),
+        );
+        if (!controller.signal.aborted)
+          setGlobalOpens((current) => {
+            const next = { ...current };
+            for (const [link, count] of batches.flat())
+              next[link] = Math.max(current[link] ?? 0, count);
+            return next;
+          });
+      } catch {}
+    }
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [recent, items]);
+
   const reads = Object.keys(readCounts);
   const rows = items?.slice().sort((a, b) => {
-    const popularity = (readCounts[b.link] ?? 0) - (readCounts[a.link] ?? 0);
+    const popularity = (globalOpens[b.link] ?? 0) - (globalOpens[a.link] ?? 0);
     return (!recent && popularity) || b.date - a.date;
   });
   const count = Math.ceil((rows?.length ?? 0) / 6);
@@ -424,7 +485,9 @@ export default function Home() {
               <button
                 key={s}
                 title={
-                  i === 0 ? "Más abiertas en este navegador" : "Más recientes"
+                  i === 0
+                    ? "Más abiertas por todos los lectores de FlipNews"
+                    : "Más recientes"
                 }
                 aria-pressed={recent === !!i}
                 onClick={() => {
