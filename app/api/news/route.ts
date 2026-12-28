@@ -70,6 +70,18 @@ export async function GET(req: Request) {
   const hasTopicFeed = Boolean(topicId && q !== "Local");
   if (hasTopicFeed)
     feeds.push(root + "topics/" + topicId + "?" + new URLSearchParams(edition));
+  const coreFeedCount = feeds.length - Number(hasTopicFeed);
+  const xSearch = feedQueries(searchTopic, hl, days)[0]
+    .replace(/\bwhen:\d+[hdm]\b/gi, "")
+    .trim();
+  const xQuery =
+    root +
+    "search?" +
+    new URLSearchParams({
+      q: "site:x.com (" + xSearch + ") when:" + Math.min(days || 1, 7) + "d",
+      ...edition,
+    });
+  feeds.push(xQuery);
   const results = await Promise.allSettled(
     feeds.map((query) => {
       let entry = cache.get(query);
@@ -86,15 +98,19 @@ export async function GET(req: Request) {
       return entry.data;
     }),
   );
-  const success = results.filter((r) => r.status === "fulfilled");
-  if (!success.length)
+  if (!results.slice(0, -1).some((result) => result.status === "fulfilled"))
     return Response.json(
       { error: "No se pudo cargar Google News. Inténtalo de nuevo." },
       { status: 502, headers },
     );
   const seen = new Set<string>();
   const now = Date.now();
-  const candidates = success.flatMap((r) => r.value);
+  const candidates = results.flatMap((result, index) => {
+    if (result.status !== "fulfilled") return [];
+    if (feeds[index] !== xQuery) return result.value;
+    return result.value.filter((article) => article.source === "X");
+  });
+  let xPosts = 0;
   if (params.get("sort") !== "featured")
     candidates.sort((a, b) => b.date - a.date);
   const articles = candidates.filter((a) => {
@@ -106,6 +122,7 @@ export async function GET(req: Request) {
       )
     )
       return false;
+    if (a.source === "X" && xPosts >= 8) return false;
     const key = a.title
       .normalize("NFD")
       .toLowerCase()
@@ -113,6 +130,7 @@ export async function GET(req: Request) {
     if (seen.has(key) || seen.has(a.link)) return false;
     seen.add(key);
     seen.add(a.link);
+    if (a.source === "X") xPosts++;
     return true;
   });
 
@@ -120,7 +138,7 @@ export async function GET(req: Request) {
     {
       articles,
       partial: results
-        .slice(0, feeds.length - Number(hasTopicFeed))
+        .slice(0, coreFeedCount)
         .some((result) => result.status === "rejected"),
     },
     { headers },

@@ -33,11 +33,18 @@ export function parseFeed(xml: string) {
   const articles: Article[] = [];
   const seen = new Set<string>();
   for (const item of [channel.item ?? []].flat()) {
-    const source =
+    const publisher =
       clean(item.source?.["#text"] ?? item.source) || "Google News";
+    const domain = secure(item.source?.["@_url"]);
+    const isX =
+      domain &&
+      ["x.com", "www.x.com", "twitter.com", "www.twitter.com"].includes(
+        new URL(domain).hostname,
+      );
+    const source = isX ? "X" : publisher;
     const headline = clean(item.title);
-    const title = headline.endsWith(" - " + source)
-      ? headline.slice(0, -source.length - 3)
+    const title = headline.endsWith(" - " + publisher)
+      ? headline.slice(0, -publisher.length - 3)
       : headline;
     const link = secure(item.link);
     const id = key(title);

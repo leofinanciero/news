@@ -16,3 +16,18 @@ test("deduplica, limpia y filtra enlaces", () => {
   assert.equal(rows[0].summary, "Texto");
   assert.throws(() => parseFeed("<bad>"));
 });
+
+test("etiqueta publicaciones de X según el dominio de origen", () => {
+  const rows = parseFeed(`
+    <rss><channel>
+      <item><title>Publicación - Twitter</title><source url="https://twitter.com">Twitter</source><link>https://news.google.com/rss/articles/abc</link></item>
+      <item><title>Noticia sobre X - Medio</title><source url="https://medio.mx">Medio</source><link>https://medio.mx/noticia</link></item>
+    </channel></rss>`);
+  assert.deepEqual(
+    rows.map(({ title, source }) => [title, source]),
+    [
+      ["Publicación", "X"],
+      ["Noticia sobre X", "Medio"],
+    ],
+  );
+});
