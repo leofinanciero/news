@@ -162,6 +162,8 @@ export function usePageTurn(
     let liveDrag: PaperDrag = null;
 
     function down(event: PointerEvent) {
+      // A new press begins a separate interaction from the drag's trailing click.
+      if (event.isPrimary && event.button === 0) suppressClick.current = 0;
       if (
         (event.pointerType !== "touch" && event.pointerType !== "mouse") ||
         event.button !== 0 ||
@@ -260,7 +262,7 @@ export function usePageTurn(
     function click(event: MouseEvent) {
       if (
         event.detail &&
-        performance.now() < suppressClick.current &&
+        (locked.current || performance.now() < suppressClick.current) &&
         event.target instanceof Element &&
         event.target.closest(".page-book")
       ) {
