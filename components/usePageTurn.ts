@@ -150,6 +150,11 @@ export function usePageTurn(
     }
     const up = (event: PointerEvent) => release(event, false);
     const cancel = (event: PointerEvent) => release(event, true);
+    // Touch starts with implicit capture on the card. Ignore its bubbled
+    // capture-loss event when the magazine takes over the same pointer.
+    const lostCapture = (event: PointerEvent) => {
+      if (event.target === el) cancel(event);
+    };
     function click(event: MouseEvent) {
       if (
         event.detail &&
@@ -197,7 +202,7 @@ export function usePageTurn(
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", cancel);
-    el.addEventListener("lostpointercapture", cancel);
+    el.addEventListener("lostpointercapture", lostCapture);
     el.addEventListener("click", click, true);
     return () => {
       window.removeEventListener("wheel", wheel);
@@ -205,7 +210,7 @@ export function usePageTurn(
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", cancel);
-      el.removeEventListener("lostpointercapture", cancel);
+      el.removeEventListener("lostpointercapture", lostCapture);
       el.removeEventListener("click", click, true);
     };
   }, []);
