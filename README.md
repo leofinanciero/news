@@ -47,7 +47,7 @@ La página siguiente empieza a descargar y decodificar sus imágenes mientras le
 
 El menú Aa cambia la tipografía, el tamaño de lectura (80–150 %) y permite pedir a Google News noticias de las últimas 24 horas, 7 o 30 días. Los filtros de fecha se aplican a las búsquedas. Leer después conserva las noticias guardadas. El botón de información muestra el resumen, el medio y la fecha. La aplicación agrega fuentes sin verificar por sí misma la veracidad del contenido.
 
-Cada carga registra una visita mediante POST /api/visits. El contador incluye recargas y pruebas, guarda un byte por visita en .flipnews-visits y requiere un servidor con disco persistente compartido para mantener un total común. No registra identidades. Leídas cuenta enlaces distintos abiertos en este navegador, sin medir si se terminó de leer. La lista de lectura, el historial y las preferencias se guardan en localStorage.
+Cada carga registra una visita, incluidas las recargas. En Vercel, Redis conserva el total mundial y los conteos diarios en UTC. GitHub Actions copia los agregados a `visits.json` en la rama `visits-history` una vez al día. En desarrollo sin Vercel el contador usa `.flipnews-visits`. El registro contiene solo totales, sin identificadores personales. Leídas cuenta enlaces distintos abiertos en este navegador, sin medir si se terminó de leer. La lista de lectura, el historial y las preferencias se guardan en localStorage.
 
 Cada titular y el botón Leer en la fuente abren una pestaña independiente. Los controles de página aparecen arriba y abajo. Compartir permite elegir un canal sin publicar automáticamente. Para Instagram se puede copiar el enlace o elegir la aplicación si aparece en el menú del sistema.
 

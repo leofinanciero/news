@@ -26,30 +26,43 @@ export function Status({
 }) {
   const t = translator(locale);
   const [now, tick] = useState<Date | null>(null),
-    [visits, set] = useState<number | null>(null);
-  const [local, setLocal] = useState(false);
+    [visits, setVisits] = useState<number | null>(null);
+  const [globalVisits, setGlobalVisits] = useState(false);
   const started = useRef(false);
   useEffect(() => {
     tick(new Date());
     const timer = setInterval(() => tick(new Date()), 10000);
+    function updateVisits(response: Response) {
+      if (!response.ok) return;
+      return response.json().then(({ visits, scope }) => {
+        if (typeof visits !== "number") return;
+        setVisits((previous) => Math.max(previous ?? 0, visits));
+        setGlobalVisits(scope === "global");
+      });
+    }
+    function refreshVisits() {
+      if (!document.hidden)
+        fetch("/api/visits")
+          .then(updateVisits)
+          .catch(() => {});
+    }
     if (!started.current) {
       started.current = true;
       fetch("/api/visits", {
         method: "POST",
         headers: { "X-FlipNews": "visit" },
+        keepalive: true,
       })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.scope !== "browser") return set(d.visits);
-          setLocal(true);
-          const total =
-            Number(localStorage.getItem("flipnews-visits") || 0) + 1;
-          localStorage.setItem("flipnews-visits", String(total));
-          set(total);
-        })
+        .then(updateVisits)
         .catch(() => {});
     }
-    return () => clearInterval(timer);
+    const visitsTimer = setInterval(refreshVisits, 30000);
+    document.addEventListener("visibilitychange", refreshVisits);
+    return () => {
+      clearInterval(timer);
+      clearInterval(visitsTimer);
+      document.removeEventListener("visibilitychange", refreshVisits);
+    };
   }, []);
   return (
     <div className="status wrap">
@@ -77,8 +90,8 @@ export function Status({
       </span>
       <span
         title={
-          local
-            ? t("Cargas de la página en este navegador")
+          globalVisits
+            ? t("Visitas mundiales")
             : t("Cargas de la página en este servidor")
         }
       >

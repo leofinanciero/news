@@ -1,5 +1,13 @@
 const languages = ["en", "fr", "de", "it", "pt", "ja"];
 const messages = {
+  "Visitas mundiales": [
+    "Worldwide visits",
+    "Visites dans le monde",
+    "Weltweite Besuche",
+    "Visite nel mondo",
+    "Visitas no mundo",
+    "世界の訪問数",
+  ],
   "Indicadores económicos": [
     "Economic indicators",
     "Indicateurs économiques",
