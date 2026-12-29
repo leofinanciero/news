@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
+import { PaperTurn } from "./PaperTurn";
 
 const reducedMotion = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -16,11 +17,12 @@ export function usePageTurn(
 ) {
   const area = useRef<HTMLElement>(null);
   const locked = useRef(false);
+  const paper = useRef<PaperTurn | null>(null);
   const suppressClick = useRef(0);
   const position = useRef({ page, count, blocked });
   position.current = { page, count, blocked };
 
-  function prepare(direction: number) {
+  function prepare(direction: number, drag = true) {
     const { page, count, blocked } = position.current;
     const next = page + direction;
     if (blocked || locked.current || next < 0 || next >= count) return null;
@@ -30,13 +32,26 @@ export function usePageTurn(
     if (!book || !sheet || !below) return null;
 
     locked.current = true;
-    if (!reducedMotion()) {
-      below.hidden = false;
-      below.dataset.sheet = "below";
-      sheet.dataset.sheet = "turning";
-      book.dataset.direction = direction === 1 ? "forward" : "back";
-    }
-    return { book, sheet, below, page, next, direction };
+    const prepared = { book, sheet, below, page, next, direction };
+    if (drag && !reducedMotion()) setupFold(prepared);
+    return prepared;
+  }
+
+  function setupFold({
+    book,
+    sheet,
+    below,
+    direction,
+  }: {
+    book: HTMLElement;
+    sheet: HTMLElement;
+    below: HTMLElement;
+    direction: number;
+  }) {
+    below.hidden = false;
+    below.dataset.sheet = "below";
+    sheet.dataset.sheet = "turning";
+    book.dataset.direction = direction === 1 ? "forward" : "back";
   }
 
   type Turn = NonNullable<ReturnType<typeof prepare>>;
@@ -90,9 +105,27 @@ export function usePageTurn(
     }
   }
 
-  function turn(direction: number) {
-    const prepared = prepare(direction);
-    if (prepared) void finish(prepared, 0, true);
+  async function turn(direction: number) {
+    const prepared = prepare(direction, false);
+    if (!prepared) return;
+    if (reducedMotion()) return finish(prepared, 0, true);
+    const engine = (paper.current ??= new PaperTurn());
+    let completed = false;
+    try {
+      completed = await engine.animate(prepared);
+    } catch {
+      engine.destroy();
+      paper.current = null;
+    }
+    if (!completed && prepared.book.isConnected && prepared.sheet.isConnected) {
+      engine.hide();
+      setupFold(prepared);
+    }
+    try {
+      await finish(prepared, 0, true);
+    } finally {
+      engine.hide();
+    }
   }
 
   const handlers = useRef({ prepare, preview, finish, turn });
@@ -212,6 +245,8 @@ export function usePageTurn(
       el.removeEventListener("pointercancel", cancel);
       el.removeEventListener("lostpointercapture", lostCapture);
       el.removeEventListener("click", click, true);
+      paper.current?.destroy();
+      paper.current = null;
     };
   }, []);
 

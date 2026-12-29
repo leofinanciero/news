@@ -1175,3 +1175,14 @@ a.market-quote:focus-visible {
   opacity: 1;
   border-color: var(--accent);
 }
+
+.page-book > .paper-turn {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: var(--paper);
+}
+.paper-turn .stf__item {
+  background: var(--paper);
+}

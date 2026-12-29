@@ -1,0 +1,97 @@
+import type { PageFlip } from "page-flip";
+
+type Sheets = {
+  book: HTMLElement;
+  sheet: HTMLElement;
+  below: HTMLElement;
+  direction: number;
+};
+
+function copySheet(original: HTMLElement) {
+  const copy = original.cloneNode(true) as HTMLElement;
+  copy.hidden = false;
+  copy.removeAttribute("data-page");
+  copy.removeAttribute("data-sheet");
+  copy.removeAttribute("style");
+  copy.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+  return copy;
+}
+
+export class PaperTurn {
+  private host?: HTMLElement;
+  private flip?: PageFlip;
+  private complete?: () => void;
+  private disposed = false;
+
+  async animate({ book, sheet, below, direction }: Sheets) {
+    const { PageFlip } = await import("page-flip");
+    if (this.disposed || !book.isConnected || !sheet.isConnected) return false;
+    const width = book.clientWidth;
+    const height = book.clientHeight;
+    if (!width || !height) return false;
+
+    const forward = direction > 0;
+    const start = forward ? 0 : 1;
+    const target = 1 - start;
+    const pages = (forward ? [sheet, below] : [below, sheet]).map(copySheet);
+    if (!this.host) {
+      this.host = document.createElement("div");
+      this.host.className = "paper-turn";
+      this.host.inert = true;
+      this.host.setAttribute("aria-hidden", "true");
+    }
+    const host = this.host;
+    book.append(host);
+
+    if (!this.flip) {
+      this.flip = new PageFlip(host, {
+        width,
+        height,
+        size: "fixed",
+        usePortrait: true,
+        autoSize: false,
+        showCover: false,
+        useMouseEvents: false,
+        flippingTime: 660,
+        maxShadowOpacity: 0.52,
+      });
+      this.flip.loadFromHTML(pages);
+    } else {
+      const settings = this.flip.getSettings();
+      settings.width = width;
+      settings.height = height;
+      host.style.minWidth = width + "px";
+      host.style.minHeight = height + "px";
+      this.flip.updateFromHtml(pages);
+      this.flip.update();
+    }
+    const flip = this.flip;
+    flip.turnToPage(start);
+
+    return new Promise<boolean>((resolve) => {
+      const done = () => {
+        clearTimeout(timeout);
+        flip.off("changeState");
+        this.complete = undefined;
+        resolve(!this.disposed && flip.getCurrentPageIndex() === target);
+      };
+      const timeout = setTimeout(done, 1150);
+      this.complete = done;
+      flip.on("changeState", ({ data }) => {
+        if (data === "read" && flip.getCurrentPageIndex() === target) done();
+      });
+      if (forward) flip.flipNext("bottom");
+      else flip.flipPrev("bottom");
+    });
+  }
+
+  hide() {
+    this.host?.remove();
+  }
+
+  destroy() {
+    this.disposed = true;
+    this.complete?.();
+    this.flip?.destroy();
+  }
+}
