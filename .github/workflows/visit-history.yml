@@ -1,0 +1,49 @@
+name: Back up FlipNews visits
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: flipnews-visit-history
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and validate global totals
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 20 \
+            'https://flipnews.vercel.app/api/visits?history=1' -o "$RUNNER_TEMP/flipnews-visits.json"
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          path = Path(os.environ["RUNNER_TEMP"]) / "flipnews-visits.json"
+          payload = json.loads(path.read_text())
+          daily = payload["daily"]
+          assert payload["scope"] == "global"
+          assert isinstance(daily, dict)
+          assert all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) and type(count) is int and count >= 0
+                     for date, count in daily.items())
+          assert type(payload["visits"]) is int and payload["visits"] == sum(daily.values())
+          path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+          PY
+      - name: Update the visits-history branch
+        run: |
+          if git ls-remote --exit-code --heads origin visits-history; then
+            git fetch origin refs/heads/visits-history:refs/remotes/origin/visits-history
+            git switch --create visits-history --track origin/visits-history
+          else
+            git switch --orphan visits-history
+          fi
+          cp "$RUNNER_TEMP/flipnews-visits.json" visits.json
+          git add visits.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Back up worldwide visit totals'
+          git push origin HEAD:refs/heads/visits-history
