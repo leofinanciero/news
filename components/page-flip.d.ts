@@ -22,7 +22,8 @@ declare module "page-flip" {
     flipNext(corner: "top" | "bottom"): void;
     flipPrev(corner: "top" | "bottom"): void;
     on(event: "changeState", listener: (event: { data: string }) => void): void;
-    off(event: "changeState"): void;
+    on(event: "init", listener: () => void): void;
+    off(event: "changeState" | "init"): void;
     destroy(): void;
   }
 }

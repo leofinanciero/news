@@ -55,7 +55,15 @@ export class PaperTurn {
         flippingTime: 660,
         maxShadowOpacity: 0.52,
       });
-      this.flip.loadFromHTML(pages);
+      const initialFlip = this.flip;
+      await new Promise<void>((resolve) => {
+        initialFlip.on("init", () => {
+          initialFlip.off("init");
+          resolve();
+        });
+        initialFlip.loadFromHTML(pages);
+      });
+      if (this.disposed) return false;
     } else {
       const settings = this.flip.getSettings();
       settings.width = width;
