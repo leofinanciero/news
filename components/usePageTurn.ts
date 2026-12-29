@@ -31,6 +31,7 @@ export function usePageTurn(
 
     locked.current = true;
     if (!reducedMotion()) {
+      below.hidden = false;
       below.dataset.sheet = "below";
       sheet.dataset.sheet = "turning";
       book.dataset.direction = direction === 1 ? "forward" : "back";
@@ -79,7 +80,10 @@ export function usePageTurn(
       animation?.cancel();
       delete turn.book.dataset.direction;
       delete turn.sheet.dataset.sheet;
-      delete turn.below.dataset.sheet;
+      if (turn.below.dataset.sheet) {
+        turn.below.hidden = position.current.page !== turn.next;
+        delete turn.below.dataset.sheet;
+      }
       turn.sheet.style.removeProperty("transform");
       turn.sheet.style.removeProperty("--fold-shadow");
       locked.current = false;
