@@ -152,7 +152,8 @@ export function usePageTurn(
   useEffect(() => {
     const el = area.current;
     if (!el) return;
-    let start: { x: number; y: number; id: number } | null = null;
+    let start: { x: number; y: number; id: number; mouse: boolean } | null =
+      null;
     let drag: Turn | null = null;
     let progress = 0;
     let distance = 0;
@@ -162,14 +163,22 @@ export function usePageTurn(
 
     function down(event: PointerEvent) {
       if (
-        event.pointerType !== "touch" ||
+        (event.pointerType !== "touch" && event.pointerType !== "mouse") ||
+        event.button !== 0 ||
+        (event.pointerType === "mouse" &&
+          (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) ||
         !event.isPrimary ||
         locked.current ||
         !(event.target instanceof Element) ||
         !event.target.closest(".page-book")
       )
         return;
-      start = { x: event.clientX, y: event.clientY, id: event.pointerId };
+      start = {
+        x: event.clientX,
+        y: event.clientY,
+        id: event.pointerId,
+        mouse: event.pointerType === "mouse",
+      };
     }
     function move(event: PointerEvent) {
       if (!start || start.id !== event.pointerId) return;
@@ -187,6 +196,7 @@ export function usePageTurn(
           return;
         }
         el.setPointerCapture(event.pointerId);
+        if (start.mouse) drag.book.dataset.mouseDrag = "";
         const book = drag.book.getBoundingClientRect();
         paperDrag = handlers.current.beginDrag(
           drag,
@@ -217,6 +227,7 @@ export function usePageTurn(
         !cancelled && distance >= Math.min(85, drag.book.clientWidth * 0.19);
       suppressClick.current = performance.now() + 350;
       const prepared = drag;
+      delete prepared.book.dataset.mouseDrag;
       const gesture = paperDrag;
       const lastDistance = distance;
       const lastProgress = progress;
@@ -243,6 +254,9 @@ export function usePageTurn(
     const lostCapture = (event: PointerEvent) => {
       if (event.target === el) cancel(event);
     };
+    function preventNativeDrag(event: Event) {
+      if (start?.mouse || drag) event.preventDefault();
+    }
     function click(event: MouseEvent) {
       if (
         event.detail &&
@@ -288,7 +302,9 @@ export function usePageTurn(
     window.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up);
+    window.addEventListener("pointerup", up);
+    el.addEventListener("dragstart", preventNativeDrag);
+    el.addEventListener("selectstart", preventNativeDrag);
     el.addEventListener("pointercancel", cancel);
     el.addEventListener("lostpointercapture", lostCapture);
     el.addEventListener("click", click, true);
@@ -296,7 +312,9 @@ export function usePageTurn(
       window.removeEventListener("wheel", wheel);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
+      window.removeEventListener("pointerup", up);
+      el.removeEventListener("dragstart", preventNativeDrag);
+      el.removeEventListener("selectstart", preventNativeDrag);
       el.removeEventListener("pointercancel", cancel);
       el.removeEventListener("lostpointercapture", lostCapture);
       el.removeEventListener("click", click, true);

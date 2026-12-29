@@ -1186,3 +1186,12 @@ a.market-quote:focus-visible {
 .paper-turn .stf__item {
   background: var(--paper);
 }
+
+@media (any-pointer: fine) {
+  .page-book {
+    cursor: grab;
+  }
+  .page-book[data-mouse-drag] {
+    cursor: grabbing;
+  }
+}
