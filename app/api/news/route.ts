@@ -1,6 +1,6 @@
 import { googleNewsTopics } from "../../news-topics";
-import { initial } from "../../editions";
 import { feedQueries } from "./sources";
+import { isNewsArticle } from "./editorial";
 import { parseFeed } from "./rss";
 import type { Article } from "../../news";
 const headers = {
@@ -115,13 +115,7 @@ export async function GET(req: Request) {
     candidates.sort((a, b) => b.date - a.date);
   const articles = candidates.filter((a) => {
     if (a.date > now || (days && a.date < now - days * 86400000)) return false;
-    if (
-      q === initial &&
-      /^(Form (?:4 |FWP |[0-9]+-[KQ] )|Convert [0-9])|Size, Trends and Forecast to|Market Size (?:and|&) Forecast/i.test(
-        a.title,
-      )
-    )
-      return false;
+    if (!isNewsArticle(a)) return false;
     if (a.source === "X" && xPosts >= 8) return false;
     const key = a.title
       .normalize("NFD")
