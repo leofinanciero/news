@@ -654,34 +654,59 @@ export default function Home() {
           </p>
         ) : (
           <>
-            {[page - 1, page, page + 1]
-              .filter((n) => n >= 0 && n < count)
-              .map((n) => (
-                <div
-                  key={JSON.stringify([topic, region, recent, n])}
-                  hidden={n !== page}
-                  data-page={n + 1}
-                >
-                  <MagazineGrid
-                    articles={rows.slice(
-                      Math.ceil((n * rows.length) / count),
-                      Math.ceil(((n + 1) * rows.length) / count),
-                    )}
-                    page={n}
-                    topic={topic}
-                    lang={locale}
-                    actions={{
-                      open: markRead,
-                      bookmark,
-                      later,
-                      reads,
-                      share,
-                      info: read,
-                    }}
-                  />
-                </div>
-              ))}
-            <footer>{pager}</footer>
+            <div className="page-book">
+              {[page - 1, page, page + 1]
+                .filter((n) => n >= 0 && n < count)
+                .map((n) => (
+                  <div
+                    key={JSON.stringify([topic, region, recent, n])}
+                    hidden={n !== page}
+                    inert={n !== page}
+                    data-page={n + 1}
+                  >
+                    <MagazineGrid
+                      articles={rows.slice(
+                        Math.ceil((n * rows.length) / count),
+                        Math.ceil(((n + 1) * rows.length) / count),
+                      )}
+                      page={n}
+                      topic={topic}
+                      lang={locale}
+                      actions={{
+                        open: markRead,
+                        bookmark,
+                        later,
+                        reads,
+                        share,
+                        info: read,
+                      }}
+                    />
+                  </div>
+                ))}
+            </div>
+            <footer className="book-footer">
+              <button
+                className="book-corner"
+                type="button"
+                aria-label={t("Anterior")}
+                title={t("Anterior")}
+                disabled={!page}
+                onClick={() => turn(-1)}
+              >
+                <ChevronLeft size={16} />
+              </button>
+              {pager}
+              <button
+                className="book-corner"
+                type="button"
+                aria-label={t("Siguiente")}
+                title={t("Siguiente")}
+                disabled={page + 1 >= count}
+                onClick={() => turn(1)}
+              >
+                <ChevronRight size={16} />
+              </button>
+            </footer>
           </>
         )}
       </main>
