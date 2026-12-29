@@ -31,3 +31,15 @@ test("etiqueta publicaciones de X según el dominio de origen", () => {
     ],
   );
 });
+
+test("excluye horarios de FlyTeam y páginas de seguimiento de vuelos", () => {
+  const rows = parseFeed(`<rss><channel>
+    <item><title>BJX–MID Route</title><source url="https://flyteam.jp">FlyTeam</source><link>https://news.google.com/rss/articles/fly</link></item>
+    <item><title>Departures</title><source>Aeropuerto</source><link>https://example.com/flight_schedule/2027/08</link></item>
+    <item><title>Airline cancels flights after storms</title><source>Medio</source><link>https://example.com/news</link></item>
+  </channel></rss>`);
+  assert.deepEqual(
+    rows.map(({ title }) => title),
+    ["Airline cancels flights after storms"],
+  );
+});

@@ -128,8 +128,26 @@ export function usePageTurn(
     }
   }
 
-  const handlers = useRef({ prepare, preview, finish, turn });
-  handlers.current = { prepare, preview, finish, turn };
+  function beginDrag(prepared: Turn, corner: "top" | "bottom") {
+    if (reducedMotion()) return null;
+    const engine = (paper.current ??= new PaperTurn());
+    const ready = engine.beginDrag(prepared, corner).catch(() => {
+      engine.destroy();
+      paper.current = null;
+      return null;
+    });
+    return { engine, ready };
+  }
+
+  const handlers = useRef({
+    prepare,
+    preview,
+    finish,
+    turn,
+    beginDrag,
+    setupFold,
+  });
+  handlers.current = { prepare, preview, finish, turn, beginDrag, setupFold };
 
   useEffect(() => {
     const el = area.current;
@@ -138,6 +156,9 @@ export function usePageTurn(
     let drag: Turn | null = null;
     let progress = 0;
     let distance = 0;
+    type PaperDrag = Awaited<ReturnType<PaperTurn["beginDrag"]>>;
+    let paperDrag: ReturnType<typeof beginDrag> = null;
+    let liveDrag: PaperDrag = null;
 
     function down(event: PointerEvent) {
       if (
@@ -160,16 +181,33 @@ export function usePageTurn(
           return;
         }
         if (Math.abs(x) < 12 || Math.abs(x) < y * 1.4) return;
-        drag = handlers.current.prepare(Math.sign(x));
+        drag = handlers.current.prepare(Math.sign(x), false);
         if (!drag) {
           start = null;
           return;
         }
         el.setPointerCapture(event.pointerId);
+        const book = drag.book.getBoundingClientRect();
+        paperDrag = handlers.current.beginDrag(
+          drag,
+          start.y < book.top + book.height / 2 ? "top" : "bottom",
+        );
+        liveDrag = null;
+        const prepared = drag;
+        paperDrag?.ready.then((session) => {
+          if (drag !== prepared) return;
+          liveDrag = session;
+          if (session) session.move(distance);
+          else if (!reducedMotion()) {
+            handlers.current.setupFold(prepared);
+            handlers.current.preview(prepared, progress);
+          }
+        });
       }
       distance = Math.max(0, x * drag.direction);
       progress = Math.min(0.8, distance / (drag.book.clientWidth * 0.8));
-      handlers.current.preview(drag, progress);
+      if (liveDrag) liveDrag.move(distance);
+      else handlers.current.preview(drag, progress);
     }
     function release(event: PointerEvent, cancelled: boolean) {
       if (start?.id !== event.pointerId) return;
@@ -178,8 +216,25 @@ export function usePageTurn(
       const commit =
         !cancelled && distance >= Math.min(85, drag.book.clientWidth * 0.19);
       suppressClick.current = performance.now() + 350;
-      void handlers.current.finish(drag, progress, commit);
+      const prepared = drag;
+      const gesture = paperDrag;
+      const lastDistance = distance;
+      const lastProgress = progress;
       drag = null;
+      paperDrag = null;
+      liveDrag = null;
+      void (async () => {
+        try {
+          const session = await gesture?.ready;
+          if (session) {
+            session.move(lastDistance);
+            await session.end(commit);
+          }
+        } finally {
+          await handlers.current.finish(prepared, lastProgress, commit);
+          gesture?.engine.hide();
+        }
+      })();
     }
     const up = (event: PointerEvent) => release(event, false);
     const cancel = (event: PointerEvent) => release(event, true);

@@ -1,3 +1,4 @@
+import { isFlightListing } from "../../flight-listings.ts";
 import { Parser } from "htmlparser2";
 import { lookup } from "node:dns/promises";
 import { get } from "node:https";
@@ -123,7 +124,8 @@ async function publisher(
     url.port ||
     url.username ||
     url.password ||
-    url.hostname === "news.google.com"
+    url.hostname === "news.google.com" ||
+    isFlightListing(url.href)
   )
     throw Error("Invalid destination");
   const { address } = await lookup(url.hostname, { family: 4 });
@@ -191,7 +193,8 @@ export async function original(id: string) {
     url.username ||
     url.password ||
     url.port ||
-    url.hostname === "news.google.com"
+    url.hostname === "news.google.com" ||
+    isFlightListing(url.href)
   )
     throw Error("Invalid story");
   return {

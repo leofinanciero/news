@@ -1,3 +1,4 @@
+import { isFlightListing } from "../../flight-listings.ts";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import * as he from "he";
 import type { Article } from "../../news";
@@ -47,6 +48,12 @@ export function parseFeed(xml: string) {
       ? headline.slice(0, -publisher.length - 3)
       : headline;
     const link = secure(item.link);
+    if (
+      isFlightListing(domain) ||
+      isFlightListing(link) ||
+      /^flyteam(?:\.jp)?$/i.test(publisher)
+    )
+      continue;
     const id = key(title);
     if (!link || !id || seen.has(id) || seen.has(link)) continue;
     seen.add(id);

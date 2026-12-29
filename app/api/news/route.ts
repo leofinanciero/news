@@ -114,7 +114,7 @@ export async function GET(req: Request) {
   if (params.get("sort") !== "featured")
     candidates.sort((a, b) => b.date - a.date);
   const articles = candidates.filter((a) => {
-    if (a.date > now || (days && a.date < now - days * 86400000)) return false;
+    if (a.date > now || a.date < now - (days || 30) * 86400000) return false;
     if (!isNewsArticle(a)) return false;
     if (a.source === "X" && xPosts >= 8) return false;
     const key = a.title

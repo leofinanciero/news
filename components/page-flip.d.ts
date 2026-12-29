@@ -19,6 +19,11 @@ declare module "page-flip" {
     update(): void;
     turnToPage(index: number): void;
     getCurrentPageIndex(): number;
+    getFlipController(): {
+      fold(point: { x: number; y: number }): void;
+      stopMove(): void;
+      getCalculation(): { getPosition(): { x: number; y: number } } | null;
+    };
     flipNext(corner: "top" | "bottom"): void;
     flipPrev(corner: "top" | "bottom"): void;
     on(event: "changeState", listener: (event: { data: string }) => void): void;

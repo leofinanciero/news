@@ -1,6 +1,9 @@
 import type { Article } from "../../news";
 
 const nonNewsPatterns = [
+  /^(?:flight (?:schedules?|status|tracker|arrivals|departures)|horarios? de vuelos?|estado de vuelos?)\b/i,
+  /\b(?:flight schedule|horario de vuelos?)\s*(?:[|–—:-]\s*)?(?:[A-Z]{3}[-/][A-Z]{3}|[A-Z][a-z]+ \d{4}|\d{4}[-/]\d{1,2})\b/u,
+
   /\b(?:bond price and quote|stock price and chart|share price and chart|historical (?:prices|data)|live price chart|real[- ]time (?:quotes|prices|rates)|stock screener|currency converter|exchange rate calculator)\b/i,
   /\b(?:cotizaciones en tiempo real|histórico de cotizaciones|gráfico de cotización|conversor de (?:monedas|divisas)|cours en temps réel|historique des cours|rechner für wechselkurse|cotações em tempo real|conversor de moedas)\b/i,
   /(?:^|[:|–—]\s*)(?:convert\s+\d|convierte\s+\d|form\s+(?:4 |FWP |[0-9]+-[KQ] ))/i,

@@ -23,12 +23,12 @@ export class PaperTurn {
   private complete?: () => void;
   private disposed = false;
 
-  async animate({ book, sheet, below, direction }: Sheets) {
+  private async load({ book, sheet, below, direction }: Sheets) {
     const { PageFlip } = await import("page-flip");
-    if (this.disposed || !book.isConnected || !sheet.isConnected) return false;
+    if (this.disposed || !book.isConnected || !sheet.isConnected) return null;
     const width = book.clientWidth;
     const height = book.clientHeight;
-    if (!width || !height) return false;
+    if (!width || !height) return null;
 
     const forward = direction > 0;
     const start = forward ? 0 : 1;
@@ -63,7 +63,7 @@ export class PaperTurn {
         });
         initialFlip.loadFromHTML(pages);
       });
-      if (this.disposed) return false;
+      if (this.disposed) return null;
     } else {
       const settings = this.flip.getSettings();
       settings.width = width;
@@ -76,6 +76,10 @@ export class PaperTurn {
     const flip = this.flip;
     flip.turnToPage(start);
 
+    return { flip, forward, start, target, width, height };
+  }
+
+  private settle(flip: PageFlip, target: number, start: () => void) {
     return new Promise<boolean>((resolve) => {
       const done = () => {
         clearTimeout(timeout);
@@ -88,9 +92,45 @@ export class PaperTurn {
       flip.on("changeState", ({ data }) => {
         if (data === "read" && flip.getCurrentPageIndex() === target) done();
       });
-      if (forward) flip.flipNext("bottom");
-      else flip.flipPrev("bottom");
+      start();
     });
+  }
+
+  async animate(sheets: Sheets) {
+    const turn = await this.load(sheets);
+    if (!turn) return false;
+    return this.settle(turn.flip, turn.target, () => {
+      if (turn.forward) turn.flip.flipNext("bottom");
+      else turn.flip.flipPrev("bottom");
+    });
+  }
+
+  async beginDrag(sheets: Sheets, corner: "top" | "bottom") {
+    const turn = await this.load(sheets);
+    if (!turn) return null;
+    const { flip, forward, width, height, start, target } = turn;
+    const controller = flip.getFlipController();
+    const y = corner === "top" ? 2 : height - 2;
+    function foldAt(pageX: number) {
+      // In portrait mode the spine sits at the left edge.
+      controller.fold({ x: forward ? pageX : -pageX, y });
+    }
+    foldAt(width - 2);
+    return {
+      move(distance: number) {
+        const threshold = Math.min(85, width * 0.19);
+        const remaining = width * (1 - distance / threshold);
+        foldAt(Math.max(-width + 2, Math.min(width - 2, remaining)));
+      },
+      end: (commit: boolean) =>
+        this.settle(flip, commit ? target : start, () => {
+          // StPageFlip decides whether to complete based on the side of its spine.
+          const x = controller.getCalculation()?.getPosition().x;
+          if (x === undefined || (commit ? x > 0 : x <= 0))
+            foldAt(commit ? -2 : 2);
+          controller.stopMove();
+        }),
+    };
   }
 
   hide() {

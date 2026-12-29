@@ -436,14 +436,13 @@ export default function Home() {
                 <label>
                   {t("Antigüedad de las noticias")}
                   <select
-                    value={days}
+                    value={days || 30}
                     onChange={(e) => {
                       setDays(Number(e.target.value));
                       listing(false);
                       settings(false);
                     }}
                   >
-                    <option value={0}>{t("Todas las fechas")}</option>
                     <option value={1}>{t("Últimas 24 horas")}</option>
                     <option value={7}>{t("Últimos 7 días")}</option>
                     <option value={30}>{t("Últimos 30 días")}</option>
