@@ -55,7 +55,7 @@ export default function Home() {
   const [data, set] = useState<Article[] | null>(null),
     [error, fail] = useState(""),
     [retry, reload] = useState(0);
-  const [days, setDays] = useState(0);
+  const [days, setDays] = useState(1);
   const [recent, sort] = useState(true),
     [page, go] = useState(0),
     [active, read] = useState<Article | null>(null);
@@ -436,7 +436,7 @@ export default function Home() {
                 <label>
                   {t("Antigüedad de las noticias")}
                   <select
-                    value={days || 30}
+                    value={days}
                     onChange={(e) => {
                       setDays(Number(e.target.value));
                       listing(false);
@@ -550,13 +550,13 @@ export default function Home() {
             {list && (
               <button onClick={() => choose(topic)}>{t("Volver")}</button>
             )}
-            {!list && days > 0 && (
+            {!list && days !== 1 && (
               <button
                 className="period"
-                onClick={() => setDays(0)}
-                title={t("Quitar filtro de fecha")}
+                onClick={() => setDays(1)}
+                title={t("Últimas 24 horas")}
               >
-                {days === 1 ? "24 h" : days + " " + t("días")} ×
+                {days} {t("días")} ×
               </button>
             )}
             {topic === "Local" && !list && (

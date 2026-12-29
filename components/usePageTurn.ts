@@ -70,7 +70,7 @@ export function usePageTurn(
             { transform: fold(commit ? 1 : 0, turn.direction) },
           ],
           {
-            duration: commit ? 260 + 260 * (1 - progress) : 220,
+            duration: commit ? 320 + 320 * (1 - progress) : 280,
             easing: commit ? "cubic-bezier(.35,.07,.32,1)" : "ease-out",
             fill: "forwards",
           },

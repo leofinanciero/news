@@ -39,7 +39,7 @@ export async function GET(req: Request) {
 
   const days = [1, 7, 30].includes(Number(params.get("days")))
     ? Number(params.get("days"))
-    : 0;
+    : 1;
   const edition = {
     hl: hl === "en" ? "en-" + gl : hl,
     gl,
@@ -78,7 +78,7 @@ export async function GET(req: Request) {
     root +
     "search?" +
     new URLSearchParams({
-      q: "site:x.com (" + xSearch + ") when:" + Math.min(days || 1, 7) + "d",
+      q: "site:x.com (" + xSearch + ") when:" + Math.min(days, 7) + "d",
       ...edition,
     });
   feeds.push(xQuery);
@@ -114,7 +114,7 @@ export async function GET(req: Request) {
   if (params.get("sort") !== "featured")
     candidates.sort((a, b) => b.date - a.date);
   const articles = candidates.filter((a) => {
-    if (a.date > now || a.date < now - (days || 30) * 86400000) return false;
+    if (a.date > now || a.date < now - days * 86400000) return false;
     if (!isNewsArticle(a)) return false;
     if (a.source === "X" && xPosts >= 8) return false;
     const key = a.title

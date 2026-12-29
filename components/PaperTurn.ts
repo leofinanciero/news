@@ -52,7 +52,7 @@ export class PaperTurn {
         autoSize: false,
         showCover: false,
         useMouseEvents: false,
-        flippingTime: 660,
+        flippingTime: 850,
         maxShadowOpacity: 0.52,
       });
       const initialFlip = this.flip;
@@ -87,7 +87,7 @@ export class PaperTurn {
         this.complete = undefined;
         resolve(!this.disposed && flip.getCurrentPageIndex() === target);
       };
-      const timeout = setTimeout(done, 1150);
+      const timeout = setTimeout(done, 1400);
       this.complete = done;
       flip.on("changeState", ({ data }) => {
         if (data === "read" && flip.getCurrentPageIndex() === target) done();
