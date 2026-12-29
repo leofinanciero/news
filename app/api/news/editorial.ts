@@ -7,12 +7,13 @@ const nonNewsPatterns = [
   /\b(?:size, trends and forecast to|market size (?:and|&) forecast|buy now and save|shop now|use (?:promo )?code)\b/i,
   /\b(?:stock price|share price|bond price|crypto price|exchange rate|cotización|preço da ação|cours de l’action)\s*(?:today|live|hoy|ao vivo)?\s*[-–—|:]?\s*(?:chart|history|quote|gráfico|histórico)?\s*$/i,
   /^(?:price of |precio de |cotización de )?(?:dollar|dólar|bitcoin|btc|eth|usd\/?mxn|oro|gold)(?:\s+\w+){0,3}\s+(?:today|hoy|agora|live)(?:\s*[:\-–—]\s*[\d$€%.,]+(?:\s*\w+)?)?$/i,
+  /\b(?:terms you should know|glossary of|glosario de)\b/i,
   /^(?:live scores?|scoreboard|marcadores en vivo|calendario de partidos|horoscope|horóscopo|daily crossword|crucigrama)\b/i,
   /^(?:reposts by |posts by |republicaciones de )|^.{1,65}\s+\(@[a-z0-9_]+\)$/i,
 ];
 
 const socialPromotion =
-  /\b(?:follow us|subscribe now|join us|giveaway|watch the full episode|tune in|your thoughts|síguenos|suscríbete|sorteo|mira el episodio completo)\b/i;
+  /\b(?:follow us|subscribe now|join us|giveaway|watch the full episode|see part \d+ of|tune in|your thoughts|síguenos|suscríbete|sorteo|mira el episodio completo)\b/i;
 const reportedEvent =
   /\b(?:announc(?:e|es|ed)|confirm(?:s|ed)|report(?:s|ed)|approv(?:es?|ed)|reject(?:s|ed)|cancel(?:s|led|ed)|launch(?:es|ed)|publish(?:es|ed)|rais(?:es|ed)|cut(?:s)?|ros[ea]|fell|drop(?:s|ped)|hit(?:s)?|found|discover(?:s|ed)|warn(?:s|ed)|sign(?:s|ed)|win(?:s)?|won|defeat(?:s|ed)|clinch(?:es|ed)|ruled|died|resign(?:s|ed)|arrest(?:s|ed)|anunci[aoó]|confirm[aoó]|inform[aoó]|aprob[aoó]|rechaz[aoó]|cancel[aoó]|public[aoó]|subi[oó]|baj[oó]|aument[oó]|cay[oó]|gan[oó]|falleci[oó]|annonc(?:e|é)|confirm(?:e|é)|kündigt|meldet|bestätigt|annuncia|conferma|anunciou|confirmou|aprovou)\b/iu;
 const eastAsianEvent =
